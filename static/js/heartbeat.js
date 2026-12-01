@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var HEARTBEAT_INTERVAL_MS = 10000; // 10 seconds
+    var HEARTBEAT_INTERVAL_MS = 60000; // 1 minute (the server counts a patient online for 90 s)
     var heartbeatTimer = null;
 
     // True once the server has accepted a heartbeat on this page, i.e. the
@@ -10,6 +10,9 @@
     var wasSignedIn = false;
 
     function sendHeartbeat() {
+        // A hidden tab does not need to look "online"; the visibilitychange
+        // handler below pings the moment the tab is shown again.
+        if (document.hidden) return;
         fetch('/api/heartbeat', {
             method: 'POST',
             credentials: 'same-origin',

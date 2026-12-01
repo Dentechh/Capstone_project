@@ -213,6 +213,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         self._setup_security_headers()
         self._setup_activity_log()
         self._setup_removed_login_guard()
+        self._setup_snapshot_invalidation()
         self._register_routes()
         self.csrf.exempt(self.paymongo_webhook)
         self.PATIENTS_PAGE_SIZE = 25
@@ -343,6 +344,10 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         # In-memory cache to cut Firestore reads on hot admin endpoints.
         # See cache_store.py for how it works and its single-process caveat.
         self.cache = SimpleCache()
+        print(
+            f"READ SETTINGS: USE_AGGREGATES={os.getenv('USE_AGGREGATES')!r} "
+            f"WEB_CONCURRENCY={os.getenv('WEB_CONCURRENCY')!r} READ_METER={os.getenv('READ_METER')!r}"
+        )
         self.CACHE_TTL_SECONDS = 1800  # 30 min safety-net expiry
 
         # One lock per cache so only one request refills it at a time
@@ -352,6 +357,11 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         self._identity_healed = {}
         self._accounts_lock = threading.Lock()
         self._patients_lock = threading.Lock()
+        # Shared snapshots of the Approve / appointments collection groups
+        # (see _get_approve_snapshot_cached). Kept short so a write made by
+        # another process can never leave the numbers stale for long.
+        self._snapshot_lock = threading.Lock()
+        self.SNAPSHOT_TTL_SECONDS = 120
 
     # ============================================================
     # CACHE HELPERS
@@ -419,6 +429,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         self.cache.invalidate("history_accounts_all")
         self.cache.invalidate("removed_login_uids")
         self.cache.invalidate("unpaid_account_names")
+        self._invalidate_appointment_snapshots()
 
     def _get_history_accounts_cached(self):
         """
@@ -459,6 +470,87 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
 
     def _invalidate_patients_cache(self):
         self.cache.invalidate("patients_all")
+
+    # ---- Approve / appointments snapshots ---------------------------------
+    # The dashboard, the dashboard period stats and Clinic Overview each used
+    # to stream the WHOLE Approve and appointments collection groups on every
+    # call (every period click, every refresh). Firestore bills one read per
+    # document, so that cost grows with every appointment ever saved. These
+    # two helpers read each group once per cache window and share the result.
+    # Rows are (doc_id, owner_account_uid, data); callers must not modify data.
+    APPROVE_SNAPSHOT_FIELDS = [
+        "appointment_date", "accepted_at", "Service", "DentistName",
+        "FirstName", "MiddleName", "LastName",
+    ]
+    APPOINTMENT_SNAPSHOT_FIELDS = [
+        "appointment_date", "created_at", "UrgencyLevel", "DentistName",
+    ]
+
+    def _read_group_snapshot(self, group, fields):
+        rows = []
+        for doc in self.db.collection_group(group).select(fields).stream():
+            try:
+                owner = doc.reference.parent.parent.id
+            except Exception:
+                owner = ""
+            rows.append((doc.id, owner, doc.to_dict() or {}))
+        return rows
+
+    def _get_approve_snapshot_cached(self):
+        cached = self.cache.get("approve_snapshot")
+        if cached is not None:
+            return cached
+        with self._snapshot_lock:
+            cached = self.cache.get("approve_snapshot")
+            if cached is not None:
+                return cached
+            rows = self._read_group_snapshot("Approve", self.APPROVE_SNAPSHOT_FIELDS)
+            self.cache.set("approve_snapshot", rows, ttl_seconds=self.SNAPSHOT_TTL_SECONDS)
+            return rows
+
+    def _get_appointments_snapshot_cached(self):
+        cached = self.cache.get("appointments_snapshot")
+        if cached is not None:
+            return cached
+        with self._snapshot_lock:
+            cached = self.cache.get("appointments_snapshot")
+            if cached is not None:
+                return cached
+            rows = self._read_group_snapshot(self.Appointment_cliets, self.APPOINTMENT_SNAPSHOT_FIELDS)
+            self.cache.set("appointments_snapshot", rows, ttl_seconds=self.SNAPSHOT_TTL_SECONDS)
+            return rows
+
+    def _invalidate_appointment_snapshots(self):
+        self.cache.invalidate_many(["approve_snapshot", "appointments_snapshot"])
+
+    def _setup_snapshot_invalidation(self):
+        """Drop both snapshots after any request that may have written data.
+
+        Appointments and accepted bookings are written from dozens of routes,
+        so instead of patching each one we clear the snapshots after every
+        POST/PUT/PATCH/DELETE (and the /cron jobs, which are GET but write).
+        Plain page loads and polling never clear them."""
+        # Background pings that never touch appointments. They fire every few
+        # seconds / every minute per open tab, so counting them would keep the
+        # snapshots permanently empty and defeat the cache.
+        quiet_paths = {"/api/heartbeat", "/api/offline", "/admin/keepalive",
+                       "/mark_schedule_notifications_read"}
+        quiet_prefixes = ("/messages/", "/admin/messages/")
+
+        @self.app.after_request
+        def clear_snapshots_after_writes(response):
+            try:
+                path = request.path
+                if path in quiet_paths or path.startswith(quiet_prefixes):
+                    return response
+                if request.endpoint != "static" and (
+                    request.method in ("POST", "PUT", "PATCH", "DELETE")
+                    or path.startswith("/cron/")
+                ):
+                    self._invalidate_appointment_snapshots()
+            except Exception as e:
+                print("SNAPSHOT INVALIDATION skipped:", e)
+            return response
 
     def _get_account_to_patient_map(self):
         """account_uid -> patient_id, built from the cached patients list
@@ -1563,21 +1655,49 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
             print("GET CLINIC NOTICES ERROR:", e)
             return jsonify({"error": "Something went wrong. Please try again."}), 500
 
-    def _account_doc_ref(self, uid):
+    def _account_collection_name(self, uid):
+        """Which collection holds this uid's account: google_create_account or
+        Customer_Account. Finding out costs 1-2 document reads, and the patient
+        bell / notifications asked on every call. An account never moves
+        between the two, so a found answer is remembered for an hour (a
+        'not found' is never remembered)."""
+        key = f"acct_col:{uid}"
+        name = self.cache.get(key)
+        if name:
+            return name
         if self.db.collection("google_create_account").document(uid).get().exists:
-            return self.db.collection("google_create_account").document(uid)
-        if self.db.collection(self.Customer_Account).document(uid).get().exists:
-            return self.db.collection(self.Customer_Account).document(uid)
-        return None
+            name = "google_create_account"
+        elif self.db.collection(self.Customer_Account).document(uid).get().exists:
+            name = self.Customer_Account
+        else:
+            return None
+        self.cache.set(key, name, ttl_seconds=3600)
+        return name
 
-    def _get_archived_clinic_notices(self, uid):
+    def _account_doc_ref(self, uid):
+        name = self._account_collection_name(uid)
+        return self.db.collection(name).document(uid) if name else None
+
+    def _get_archived_clinic_notices(self, uid, fresh=False):
+        """Archived notice ids for the patient bell. Cached 5 minutes per
+        patient; archive/unarchive read it fresh and clear the cache."""
+        key = f"archived_notices:{uid}"
+        if not fresh:
+            cached = self.cache.get(key)
+            if cached is not None:
+                return list(cached)
         ref = self._account_doc_ref(uid)
         if ref is None:
             return []
         try:
-            return list(ref.get().to_dict().get("archived_clinic_notices", []) or [])
+            ids = list(ref.get().to_dict().get("archived_clinic_notices", []) or [])
         except Exception:
             return []
+        self.cache.set(key, ids, ttl_seconds=300)
+        return list(ids)
+
+    def _invalidate_sched_notifs(self, uid):
+        self.cache.invalidate_many([f"sched_notifs:{uid}:0", f"sched_notifs:{uid}:1"])
 
     def archive_clinic_notice(self):
         uid = session.get('uid')
@@ -1591,10 +1711,11 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         if ref is None:
             return jsonify({"error": "Not found"}), 404
         try:
-            ids = self._get_archived_clinic_notices(uid)
+            ids = self._get_archived_clinic_notices(uid, fresh=True)
             if nid not in ids:
                 ids.append(nid)
             ref.update({"archived_clinic_notices": ids})
+            self.cache.invalidate(f"archived_notices:{uid}")
             return jsonify({"success": True})
         except Exception as e:
             print("ARCHIVE CLINIC NOTICE ERROR:", e)
@@ -1612,8 +1733,9 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         if ref is None:
             return jsonify({"error": "Not found"}), 404
         try:
-            ids = [x for x in self._get_archived_clinic_notices(uid) if x != nid]
+            ids = [x for x in self._get_archived_clinic_notices(uid, fresh=True) if x != nid]
             ref.update({"archived_clinic_notices": ids})
+            self.cache.invalidate(f"archived_notices:{uid}")
             return jsonify({"success": True})
         except Exception as e:
             print("UNARCHIVE CLINIC NOTICE ERROR:", e)
@@ -1631,10 +1753,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         """
         try:
             if not main_collection:
-                if self.db.collection("google_create_account").document(uid).get().exists:
-                    main_collection = "google_create_account"
-                elif self.db.collection(self.Customer_Account).document(uid).get().exists:
-                    main_collection = self.Customer_Account
+                main_collection = self._account_collection_name(uid)
 
             if not main_collection:
                 return
@@ -1650,6 +1769,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
                     "read": False,
                     "archived": False,
                 })
+            self._invalidate_sched_notifs(uid)
         except Exception as e:
             print("SCHEDULE NOTIFICATION WRITE ERROR:", e)
 
@@ -1661,12 +1781,16 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
 
         archived_filter = request.args.get('archived', '0') == '1'
 
+        # Up to 22 reads per call; the bell asks on page loads. Cached for a
+        # minute per patient and cleared whenever a notification is added,
+        # read, archived or deleted.
+        cache_key = f"sched_notifs:{uid}:{int(archived_filter)}"
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            return jsonify(cached)
+
         try:
-            main_collection = None
-            if self.db.collection("google_create_account").document(uid).get().exists:
-                main_collection = "google_create_account"
-            elif self.db.collection(self.Customer_Account).document(uid).get().exists:
-                main_collection = self.Customer_Account
+            main_collection = self._account_collection_name(uid)
 
             if not main_collection:
                 return jsonify([])
@@ -1696,17 +1820,17 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
                     "read": data.get("read", True),
                     "archived": is_archived,
                 })
+            self.cache.set(cache_key, out, ttl_seconds=60)
             return jsonify(out)
         except Exception as e:
             print("GET SCHEDULE NOTIFICATIONS ERROR:", e)
             return jsonify({"error": "Something went wrong. Please try again."}), 500
 
     def _schedule_collection(self, uid):
-        if self.db.collection("google_create_account").document(uid).get().exists:
-            return self.db.collection("google_create_account").document(uid).collection("schedule_notifications")
-        if self.db.collection(self.Customer_Account).document(uid).get().exists:
-            return self.db.collection(self.Customer_Account).document(uid).collection("schedule_notifications")
-        return None
+        name = self._account_collection_name(uid)
+        if not name:
+            return None
+        return self.db.collection(name).document(uid).collection("schedule_notifications")
 
     def mark_schedule_notifications_read(self):
         uid = session.get('uid')
@@ -1721,9 +1845,10 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
                 for nid in ids:
                     col.document(nid).update({"read": True})
             else:
-                for d in col.stream():
-                    if not (d.to_dict() or {}).get("read", False):
-                        d.reference.update({"read": True})
+                # Only the unread ones (was: every notification ever saved).
+                for d in col.where(filter=FieldFilter("read", "==", False)).stream():
+                    d.reference.update({"read": True})
+            self._invalidate_sched_notifs(uid)
             return jsonify({"success": True})
         except Exception as e:
             print("MARK SCHEDULE NOTIFICATIONS READ ERROR:", e)
@@ -1742,6 +1867,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
             return jsonify({"error": "Not found"}), 404
         try:
             col.document(nid).update({"archived": True, "read": True})
+            self._invalidate_sched_notifs(uid)
             return jsonify({"success": True})
         except Exception as e:
             print("ARCHIVE SCHEDULE NOTIFICATION ERROR:", e)
@@ -1760,6 +1886,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
             return jsonify({"error": "Not found"}), 404
         try:
             col.document(nid).update({"archived": False})
+            self._invalidate_sched_notifs(uid)
             return jsonify({"success": True})
         except Exception as e:
             print("UNARCHIVE SCHEDULE NOTIFICATION ERROR:", e)
@@ -1778,6 +1905,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
             return jsonify({"error": "Not found"}), 404
         try:
             col.document(nid).delete()
+            self._invalidate_sched_notifs(uid)
             return jsonify({"success": True})
         except Exception as e:
             print("DELETE SCHEDULE NOTIFICATION ERROR:", e)
@@ -2608,7 +2736,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
     ADMIN_IDLE_LIMIT = timedelta(hours=1)
 
     # A patient counts as "online" if their last heartbeat is this recent.
-    ONLINE_THRESHOLD_SECONDS = 30
+    ONLINE_THRESHOLD_SECONDS = 90   # heartbeats now arrive about once a minute
 
     # Small script added to every signed-in admin page. It tells the server when
     # the person is actually using the page (mouse, keyboard, touch, scroll) and
@@ -2867,7 +2995,7 @@ setTimeout(go,3000);})();
         except Exception as e:
             print("REMOVED LOGIN LIST skipped:", e)
             return {}
-        self.cache.set("removed_login_uids", mapping, ttl_seconds=20)
+        self.cache.set("removed_login_uids", mapping, ttl_seconds=60)
         return mapping
 
     def _setup_removed_login_guard(self):
@@ -4390,6 +4518,7 @@ setTimeout(go,3000);})();
     def logout(self):
         uid = session.get('uid')
         if uid:
+            self._last_heartbeat_write.pop(uid, None)
             try:
                 self.db.collection(self.Customer_Account).document(uid).update({
                     "last_logout": datetime.now(UTC).isoformat()
@@ -4402,16 +4531,31 @@ setTimeout(go,3000);})();
         return redirect(url_for("index"))
     
     
+    # uid -> when last_active was last written. A heartbeat arriving sooner than
+    # HEARTBEAT_MIN_WRITE_SECONDS after the previous write is acknowledged
+    # without touching Firestore, so extra tabs and browsers still running the
+    # old 10-second script cannot burn the 20,000 writes/day free quota.
+    _last_heartbeat_write = {}
+    HEARTBEAT_MIN_WRITE_SECONDS = 45
+
     def heartbeat(self):
         """Update the user's last_active timestamp for presence tracking."""
         if not session.get('uid'):
             return jsonify({"success": False, "message": "Not logged in"}), 401
         
         uid = session['uid']
+        beats = self._last_heartbeat_write
+        now_ts = datetime.now(UTC).timestamp()
+        if now_ts - beats.get(uid, 0) < self.HEARTBEAT_MIN_WRITE_SECONDS:
+            return jsonify({"success": True})
         try:
             self.db.collection(self.Customer_Account).document(uid).update({
                 "last_active": datetime.now(UTC).isoformat()
             })
+            beats[uid] = now_ts
+            if len(beats) > 2000:
+                for k in [k for k, v in beats.items() if now_ts - v > 300]:
+                    beats.pop(k, None)
             return jsonify({"success": True})
         except Exception as e:
             print("HEARTBEAT ERROR:", e)
@@ -4421,6 +4565,9 @@ setTimeout(go,3000);})();
         """Called by navigator.sendBeacon when a patient closes the tab."""
         uid = session.get('uid')
         if uid:
+            # The next heartbeat (the next page) must be allowed to write, or
+            # the patient would stay "Offline" until the throttle window ends.
+            self._last_heartbeat_write.pop(uid, None)
             try:
                 self.db.collection(self.Customer_Account).document(uid).update({
                     "last_logout": datetime.now(UTC).isoformat()
@@ -6557,7 +6704,7 @@ setTimeout(go,3000);})();
         rows = []
         identity_cache = {}
         now = datetime.now(UTC)
-        ONLINE_THRESHOLD_SECONDS = 30  # 30 seconds
+        ONLINE_THRESHOLD_SECONDS = 90  # 90 seconds (heartbeat is ~1/min)
         for account_uid, account_data in docs:
             patient_id = account_to_patient.get(account_uid, "")
 
@@ -6664,7 +6811,7 @@ setTimeout(go,3000);})();
         account_to_patient = self._get_account_to_patient_map()
         identity_cache = {}
         now = datetime.now(UTC)
-        ONLINE_THRESHOLD_SECONDS = 30
+        ONLINE_THRESHOLD_SECONDS = 90
 
         rows = []
         for account_uid, account_data in page_docs:
@@ -7121,14 +7268,12 @@ setTimeout(go,3000);})();
         # moved into Done_procedure is past the accepted stage and must not
         # inflate the accepted count.
         try:
-            approved_uids = set()
-            for doc in self.db.collection_group("Approve").stream():
-                try:
-                    uid = doc.reference.parent.parent.id
-                except Exception:
-                    uid = ""
-                if uid:
-                    approved_uids.add(uid)
+            # Shared cached snapshot (was a full Approve scan on every load).
+            # Same rule as before: every owning account counts once.
+            approved_uids = {
+                owner for _doc_id, owner, _data in self._get_approve_snapshot_cached()
+                if owner
+            }
 
             approved_count = len(approved_uids)
         except Exception as e:
@@ -7320,16 +7465,11 @@ setTimeout(go,3000);})();
                 bucket.append(name)
 
         try:
-            for doc in self.db.collection_group("Approve").stream():
-                if doc.id == "next_visit":
+            for doc_id, uid, data in self._get_approve_snapshot_cached():
+                if doc_id == "next_visit":
                     continue  # a suggestion, not an accepted appointment
-                data = doc.to_dict() or {}
                 if period != "overall" and not in_range(data.get("accepted_at") or data.get("appointment_date")):
                     continue
-                try:
-                    uid = doc.reference.parent.parent.id
-                except Exception:
-                    uid = ""
                 if uid:
                     approved_uids.add(uid)
                     svc = data.get("Service")
@@ -7413,8 +7553,7 @@ setTimeout(go,3000);})();
         pending_count = 0
         urgency_counts = {"Emergency": 0, "Urgent": 0, "Normal": 0}
         try:
-            for doc in self.db.collection_group("appointments").stream():
-                data = doc.to_dict() or {}
+            for _doc_id, _owner, data in self._get_appointments_snapshot_cached():
                 if period != "overall" and not in_range(data.get("created_at") or data.get("appointment_date")):
                     continue
                 pending_count += 1
@@ -7453,6 +7592,9 @@ setTimeout(go,3000);})();
 
     def _clinic_overview_settings_dentists(self):
         """Names listed in Settings > Dentists (Settings/dentists). Never raises."""
+        cached = self.cache.get("overview_settings_dentists")
+        if cached is not None:
+            return list(cached)
         names = []
         try:
             snap = self.db.collection("Settings").document("dentists").get()
@@ -7468,6 +7610,8 @@ setTimeout(go,3000);})();
                     names.append(nm)
         except Exception as e:
             print("CLINIC OVERVIEW SETTINGS DENTISTS ERROR:", e)
+            return names
+        self.cache.set("overview_settings_dentists", list(names), ttl_seconds=300)
         return names
 
     def admin_clinic_overview(self):
@@ -7549,10 +7693,9 @@ setTimeout(go,3000);})();
             return d, label
 
         try:
-            for doc in self.db.collection_group("Approve").stream():
-                if doc.id == "next_visit":
+            for doc_id, owner_uid, data in self._get_approve_snapshot_cached():
+                if doc_id == "next_visit":
                     continue
-                data = doc.to_dict() or {}
                 d, label = appt_day_time(data.get("appointment_date"))
                 if d == today:
                     clinic_accepted_today += 1
@@ -7561,10 +7704,6 @@ setTimeout(go,3000);})();
                 k = key_for(data.get("DentistName"))
                 full = " ".join(str(data.get(f) or "").strip()
                                 for f in ("FirstName", "MiddleName", "LastName")).split()
-                try:
-                    owner_uid = doc.reference.parent.parent.id
-                except Exception:
-                    owner_uid = ""
                 if str(data.get("DentistName") or "").strip():
                     if k is not None:
                         add_patient(k, owner_uid, " ".join(full))
@@ -7626,8 +7765,7 @@ setTimeout(go,3000);})();
             print("CLINIC OVERVIEW TREATMENT RECORDS ERROR:", e)
 
         try:
-            for doc in self.db.collection_group("appointments").stream():
-                data = doc.to_dict() or {}
+            for _doc_id, _owner, data in self._get_appointments_snapshot_cached():
                 clinic_pending += 1
                 k = key_for(data.get("DentistName"))
                 if k is None:

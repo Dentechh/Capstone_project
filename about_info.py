@@ -59,7 +59,7 @@ class AboutInfoMixin:
         "vision": ("the Vision text", 400),
         "community": ("the Community Work text", 400),
     }
-    ABOUT_INFO_CACHE_SECONDS = 60
+    ABOUT_INFO_CACHE_SECONDS = 300
 
     # ------------------------------------------------------------------ utils
     def _about_info_ref(self):

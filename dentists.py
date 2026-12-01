@@ -36,8 +36,20 @@ class DentistsMixin:
         names = (snap.to_dict() or {}).get("names", []) if snap.exists else []
         return [n for n in names if isinstance(n, str) and n.strip()]
 
+    def _load_dentists_cached(self):
+        """Public booking dropdown only: one Firestore read per 5 minutes
+        instead of one per page view. The admin add/remove routes still read
+        the live list."""
+        cached = self.cache.get("settings_dentists_names")
+        if cached is not None:
+            return list(cached)
+        names = self._load_dentists()
+        self.cache.set("settings_dentists_names", list(names), ttl_seconds=300)
+        return list(names)
+
     def _save_dentists(self, names):
         self._dentists_ref().set({"names": names})
+        self.cache.invalidate_many(["settings_dentists_names", "overview_settings_dentists"])
 
     # ---- helpers -------------------------------------------------------
     @staticmethod
@@ -70,7 +82,7 @@ class DentistsMixin:
     def public_dentists_list(self):
         """Read-only list for the booking dropdowns (names only, no login needed)."""
         try:
-            names = [DEFAULT_DENTIST] + [n for n in self._load_dentists() if n.lower() != DEFAULT_DENTIST.lower()]
+            names = [DEFAULT_DENTIST] + [n for n in self._load_dentists_cached() if n.lower() != DEFAULT_DENTIST.lower()]
             resp = jsonify({"success": True, "dentists": names[1:]})
         except Exception:
             resp = jsonify({"success": True, "dentists": []})

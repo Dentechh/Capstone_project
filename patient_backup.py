@@ -151,22 +151,27 @@ class BackupMixin:
             patients.append({"id": doc.id, "data": fs_encode(doc.to_dict() or {})})
 
         sub_names = self._backup_sub_names()
+
+        # One query per record type for ALL accounts, instead of one per account.
+        subs_by_account = {}
+        for name in sub_names:
+            for sd in self.db.collection_group(name).stream():
+                owner = sd.reference.parent.parent
+                if owner is None or owner.parent.id != self.Customer_Account:
+                    continue
+                d = sd.to_dict() or {}
+                if not include_charts and name == "Done_procedure":
+                    d.pop("chart_image", None)
+                subs_by_account.setdefault(owner.id, {}).setdefault(name, []).append(
+                    {"id": sd.id, "data": fs_encode(d)}
+                )
+
         accounts = []
         for doc in self.db.collection(self.Customer_Account).stream():
-            subs = {}
-            for name in sub_names:
-                items = []
-                for sd in doc.reference.collection(name).stream():
-                    d = sd.to_dict() or {}
-                    if not include_charts and name == "Done_procedure":
-                        d.pop("chart_image", None)
-                    items.append({"id": sd.id, "data": fs_encode(d)})
-                if items:
-                    subs[name] = items
             accounts.append({
                 "id": doc.id,
                 "data": fs_encode(doc.to_dict() or {}),
-                "subcollections": subs,
+                "subcollections": subs_by_account.get(doc.id, {}),
             })
 
         counters = {}
@@ -215,6 +220,8 @@ class BackupMixin:
             )
             return resp
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             print("BACKUP EXPORT ERROR:", e)
             return jsonify({"success": False,
                             "message": "Could not create the backup. Please try again."}), 500

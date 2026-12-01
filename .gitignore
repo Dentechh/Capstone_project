@@ -8,3 +8,6 @@ dentech_key.json
 dentech_key
 
 .vscode/
+
+firestore-debug.log
+seed_test_data.py

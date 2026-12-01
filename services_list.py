@@ -38,7 +38,7 @@ class ServicesMixin:
     # can never be removed from the list.
     LOCKED_SERVICES = {"Orthodontic Braces"}
 
-    _SERVICES_TTL = 60          # seconds; saves a Firestore read on every page view
+    _SERVICES_TTL = 300          # seconds; saves a Firestore read on every page view
     _services_cache = {"names": None, "at": 0.0}
 
     # ------------------------------------------------------------------ data

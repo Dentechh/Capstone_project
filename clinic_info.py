@@ -24,7 +24,7 @@ class ClinicInfoMixin:
         "email": "capizondadental@gmail.com",
         "facebook": "https://www.facebook.com/profile.php?id=61564525660056",
     }
-    CLINIC_INFO_CACHE_SECONDS = 60
+    CLINIC_INFO_CACHE_SECONDS = 300
     _PHONE_OK = re.compile(r"^[0-9+()\- ]{6,30}$")
     _EMAIL_OK = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     _FACEBOOK_OK = re.compile(r"^https://(www\.|m\.)?(facebook\.com|fb\.com)/\S+$", re.IGNORECASE)
