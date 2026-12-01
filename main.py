@@ -7595,10 +7595,8 @@ setTimeout(go,3000);})();
         week_start_str = (today - timedelta(days=today.weekday())).isoformat()
         month_stats = {k: {"count": 0, "services": {}} for k in roster}
         income = {k: {"today": 0.0, "week": 0.0} for k in roster}
-        # Income is private to the clinic owner: set OWNER_EMAILS (comma separated)
-        # in the environment. If it is not set, nobody sees income here.
-        owner_emails = {e.strip().lower() for e in os.getenv("OWNER_EMAILS", "").split(",") if e.strip()}
-        show_income = str(session.get("admin_email") or "").strip().lower() in owner_emails
+        # Everyone who signs in to the admin panel may see income (clinic decision).
+        show_income = True
 
         try:
             for data in self._get_done_procedures_cached():
@@ -7784,7 +7782,8 @@ setTimeout(go,3000);})();
             "greeting": greeting,
             "date_label": f"{now:%A, %B} {now.day}, {now.year}",
             "month_label": f"{now:%B %Y}",
-            "notices": {"unread_messages": unread_messages, "closed_days": closed_days},
+            "notices": {"unread_messages": unread_messages, "closed_days": closed_days,
+                        "backup": self._backup_overview()},
             "clinic": {
                 "accepted_today": clinic_accepted_today,
                 "pending_requests": clinic_pending,
@@ -13928,4 +13927,4 @@ app = app_instance.app
 
 if __name__ == "__main__":
     print("🦷 Capizonda Dental Clinic Server Starting...")
-    app.run(debug=False, port=5000, use_reloader=False)
+    app.run(debug=False, port=5000, use_reloader=False)git 

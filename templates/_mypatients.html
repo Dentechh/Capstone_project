@@ -157,6 +157,12 @@
                     <button type="button" class="bk-btn" id="bkDownloadBtn">Download backup</button>
                 </div>
 
+                <div class="bk-section" id="bkAutoSection">
+                    <h3><span class="material-symbols-rounded" aria-hidden="true">schedule</span>Automatic backups</h3>
+                    <p>The clinic also saves copies by itself (the latest 7 are kept, without chart images). Download one to keep it safe, or to use with Restore below.</p>
+                    <ul id="bkAutoList" class="bk-auto-list"><li class="bk-auto-empty">Loading...</li></ul>
+                </div>
+
                 <div class="bk-section">
                     <h3><span class="material-symbols-rounded" aria-hidden="true">upload</span>Restore from a backup</h3>
                     <p>Choose a backup file to see what it contains first. Nothing is changed until you press Restore, and existing records are never overwritten.</p>
@@ -178,6 +184,65 @@
                 <p class="bk-warn">Backup files contain confidential patient information. Store them somewhere safe and never share them. Patient login passwords are not part of a backup, so a patient who was deleted will need to register again.</p>
             </div>
         </div>
+
+        <style>
+            .bk-auto-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+            .bk-auto-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .9rem; }
+            .bk-auto-empty { opacity: .7; }
+        </style>
+        <script>
+            (function () {
+                var openBtn = document.getElementById('backupOpenBtn');
+                var list = document.getElementById('bkAutoList');
+                if (!openBtn || !list) return;
+
+                function say(text) {
+                    list.textContent = '';
+                    var li = document.createElement('li');
+                    li.className = 'bk-auto-empty';
+                    li.textContent = text;
+                    list.appendChild(li);
+                }
+                function download(id) {
+                    var f = document.createElement('form');
+                    f.method = 'POST';
+                    f.action = '/admin/backup/auto/download';
+                    [['id', id], ['csrf_token', document.getElementById('bkCsrf').value]].forEach(function (p) {
+                        var i = document.createElement('input');
+                        i.type = 'hidden'; i.name = p[0]; i.value = p[1];
+                        f.appendChild(i);
+                    });
+                    document.body.appendChild(f);
+                    f.submit();
+                    document.body.removeChild(f);
+                }
+                function render(items) {
+                    if (!items.length) { say('No automatic backups yet.'); return; }
+                    list.textContent = '';
+                    items.forEach(function (b) {
+                        var when = b.created_at ? new Date(b.created_at).toLocaleString('en-PH',
+                            { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }) : b.id;
+                        var n = (b.counts && b.counts.patients) || 0;
+                        var li = document.createElement('li');
+                        li.appendChild(document.createTextNode(when + ' - ' + n + (n === 1 ? ' patient' : ' patients')));
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'bk-btn bk-btn--ghost';
+                        btn.textContent = 'Download';
+                        btn.addEventListener('click', function () { download(b.id); });
+                        li.appendChild(btn);
+                        list.appendChild(li);
+                    });
+                }
+                openBtn.addEventListener('click', function () {
+                    say('Loading...');
+                    fetch('/admin/backup/auto/list', { credentials: 'same-origin', cache: 'no-store' })
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) { if (d && d.success) render(d.backups || []); else say('Could not load the automatic backups.'); })
+                        .catch(function () { say('Could not load the automatic backups.'); });
+                });
+            })();
+        </script>
 
         <script src="{{ url_for('static', filename='js/patient-backup.js') }}?v=1"></script>
 

@@ -22,8 +22,11 @@ Restore rules:
 """
 
 import base64
+import gzip
 import hashlib
+import hmac
 import json
+import os
 import re
 import threading
 from datetime import UTC, datetime, timedelta, timezone
@@ -137,6 +140,9 @@ class BackupMixin:
         self.app.route("/admin/backup/preview", methods=["POST"])(self.admin_backup_preview)
         self.app.route("/admin/backup/import", methods=["POST"])(self.admin_backup_import)
         self.app.route("/admin/backup/report", methods=["POST"])(self.admin_backup_report)
+        self.app.route("/admin/backup/auto/list")(self.admin_backup_auto_list)
+        self.app.route("/admin/backup/auto/download", methods=["POST"])(self.admin_backup_auto_download)
+        self.app.route("/cron/backup", methods=["GET"])(self.cron_backup)
 
     # --- export -----------------------------------------------------------
     def _backup_build(self, include_charts):
@@ -201,6 +207,7 @@ class BackupMixin:
         try:
             payload = self._backup_build(include_charts)
             body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+            self._backup_mark_ok("manual", payload.get("counts"), len(body))
             stamp = datetime.now(_PH_TZ).strftime("%Y-%m-%d_%H%M")
             resp = Response(body, mimetype="application/json")
             resp.headers["Content-Disposition"] = (
@@ -211,6 +218,176 @@ class BackupMixin:
             print("BACKUP EXPORT ERROR:", e)
             return jsonify({"success": False,
                             "message": "Could not create the backup. Please try again."}), 500
+
+    # --- automatic backups --------------------------------------------------
+    # A scheduler (the same one that calls /cron/send-reminders) calls
+    # GET /cron/backup with the X-Cron-Token header, e.g. once a day. The copy
+    # is the same file the Download button gives (without chart images), gzipped
+    # and stored in Firestore under Auto_Backups/<id>/chunks, and the last
+    # AUTO_BACKUP_KEEP copies are kept. Settings/backup_status remembers when a
+    # backup last worked (manual download or automatic) so the Clinic Overview
+    # can warn when it has been too long.
+    BACKUP_STATUS_COLLECTION = "Settings"
+    BACKUP_STATUS_DOC = "backup_status"
+    AUTO_BACKUPS = "Auto_Backups"
+    AUTO_BACKUP_KEEP = 7
+    AUTO_CHUNK_CHARS = 700_000          # Firestore documents are limited to 1 MiB
+    BACKUP_STALE_DAYS = 7
+    _AUTO_ID = re.compile(r"^\d{8}-\d{6}$")
+
+    def _backup_status_ref(self):
+        return self.db.collection(self.BACKUP_STATUS_COLLECTION).document(self.BACKUP_STATUS_DOC)
+
+    def _backup_mark_ok(self, kind, counts=None, size=0):
+        """Remember that a backup just worked. Never raises."""
+        try:
+            self._backup_status_ref().set({
+                "last_ok_at": datetime.now(UTC).isoformat(),
+                "last_ok_kind": kind,
+                "last_ok_counts": counts or {},
+                "last_ok_bytes": int(size or 0),
+            }, merge=True)
+        except Exception as e:
+            print("BACKUP STATUS ERROR:", e)
+
+    def _backup_mark_error(self, message):
+        try:
+            self._backup_status_ref().set({
+                "last_error_at": datetime.now(UTC).isoformat(),
+                "last_error": str(message or "")[:200],
+            }, merge=True)
+        except Exception as e:
+            print("BACKUP STATUS ERROR:", e)
+
+    def _backup_overview(self):
+        """What the Clinic Overview needs: when did a backup last work."""
+        info = {"last_ok_at": "", "days_ago": None, "kind": "", "stale": True,
+                "error": "", "error_at": ""}
+        try:
+            snap = self._backup_status_ref().get()
+            d = (snap.to_dict() or {}) if snap.exists else {}
+            ok_at = str(d.get("last_ok_at") or "")
+            if ok_at:
+                days = (datetime.now(UTC) - datetime.fromisoformat(ok_at)).days
+                info.update({"last_ok_at": ok_at, "days_ago": max(days, 0),
+                             "kind": str(d.get("last_ok_kind") or ""),
+                             "stale": days >= self.BACKUP_STALE_DAYS})
+            err_at = str(d.get("last_error_at") or "")
+            if err_at and err_at > ok_at:
+                info.update({"error_at": err_at, "error": str(d.get("last_error") or "")})
+        except Exception as e:
+            print("BACKUP OVERVIEW ERROR:", e)
+        return info
+
+    def cron_backup(self):
+        expected = os.getenv("REMINDER_CRON_TOKEN", "")
+        supplied = request.headers.get("X-Cron-Token", "")
+        if len(expected) < 24 or not hmac.compare_digest(
+            supplied.encode("utf-8"), expected.encode("utf-8")
+        ):
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        if self._backup_lock.locked():
+            return jsonify({"success": True, "message": "A backup or restore is already running."}), 202
+        # Runs in the background so the scheduler's request is answered at once.
+        threading.Thread(target=self._backup_run_auto, daemon=True).start()
+        return jsonify({"success": True, "message": "Backup started."}), 202
+
+    def _backup_run_auto(self):
+        if not self._backup_lock.acquire(blocking=False):
+            return
+        written = None
+        try:
+            with self.app.test_request_context():
+                payload = self._backup_build(False)
+            raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            packed = base64.b64encode(gzip.compress(raw, 6)).decode("ascii")
+            size = self.AUTO_CHUNK_CHARS
+            chunks = [packed[i:i + size] for i in range(0, len(packed), size)] or [""]
+            bid = datetime.now(_PH_TZ).strftime("%Y%m%d-%H%M%S")
+            ref = self.db.collection(self.AUTO_BACKUPS).document(bid)
+            written = ref
+            for n, part in enumerate(chunks):
+                ref.collection("chunks").document(f"{n:04d}").set({"n": n, "data": part})
+            # The summary document goes in LAST, so a half-written copy never shows up.
+            ref.set({
+                "created_at": datetime.now(UTC).isoformat(),
+                "counts": payload.get("counts", {}),
+                "bytes_raw": len(raw),
+                "chunks": len(chunks),
+                "sha256": payload.get("sha256", ""),
+                "include_charts": False,
+            })
+            written = None
+            self._backup_prune_auto()
+            self._backup_mark_ok("auto", payload.get("counts"), len(raw))
+            print("AUTO BACKUP OK:", bid, payload.get("counts"))
+        except Exception as e:
+            print("AUTO BACKUP ERROR:", e)
+            self._backup_mark_error(e)
+            if written is not None:      # remove what a failed run left behind
+                try:
+                    for c in written.collection("chunks").stream():
+                        c.reference.delete()
+                except Exception:
+                    pass
+        finally:
+            self._backup_lock.release()
+
+    def _backup_prune_auto(self):
+        """Keep only the newest AUTO_BACKUP_KEEP automatic copies."""
+        try:
+            snaps = sorted(self.db.collection(self.AUTO_BACKUPS).stream(),
+                           key=lambda s: s.id, reverse=True)
+            for snap in snaps[self.AUTO_BACKUP_KEEP:]:
+                for c in snap.reference.collection("chunks").stream():
+                    c.reference.delete()
+                snap.reference.delete()
+        except Exception as e:
+            print("AUTO BACKUP PRUNE ERROR:", e)
+
+    def admin_backup_auto_list(self):
+        if not session.get("admin_logged_in"):
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        try:
+            snaps = sorted(self.db.collection(self.AUTO_BACKUPS).stream(),
+                           key=lambda s: s.id, reverse=True)[: self.AUTO_BACKUP_KEEP]
+            items = []
+            for s in snaps:
+                d = s.to_dict() or {}
+                items.append({"id": s.id, "created_at": d.get("created_at", ""),
+                              "counts": d.get("counts", {}), "bytes": d.get("bytes_raw", 0)})
+            return jsonify({"success": True, "backups": items})
+        except Exception as e:
+            print("AUTO BACKUP LIST ERROR:", e)
+            return jsonify({"success": False, "message": "Could not load the automatic backups."}), 500
+
+    def admin_backup_auto_download(self):
+        """Download one automatic copy as the same .json file the Download button
+        gives, so it can be used with Restore."""
+        if not session.get("admin_logged_in"):
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        bid = str(request.form.get("id", "")).strip()
+        if not self._AUTO_ID.match(bid):
+            return jsonify({"success": False, "message": "Unknown backup."}), 400
+        try:
+            ref = self.db.collection(self.AUTO_BACKUPS).document(bid)
+            meta = ref.get()
+            if not meta.exists:
+                return jsonify({"success": False, "message": "That backup no longer exists."}), 404
+            count = int((meta.to_dict() or {}).get("chunks", 0))
+            parts = []
+            for i in range(count):
+                snap = ref.collection("chunks").document(f"{i:04d}").get()
+                if not snap.exists:
+                    return jsonify({"success": False, "message": "That backup is incomplete."}), 500
+                parts.append((snap.to_dict() or {}).get("data", ""))
+            raw = gzip.decompress(base64.b64decode("".join(parts)))
+            resp = Response(raw, mimetype="application/json")
+            resp.headers["Content-Disposition"] = f'attachment; filename="capizonda-backup-auto-{bid}.json"'
+            return resp
+        except Exception as e:
+            print("AUTO BACKUP DOWNLOAD ERROR:", e)
+            return jsonify({"success": False, "message": "Could not read that backup."}), 500
 
     # --- readable copy: Excel / Word (for reading and printing only) ------
     def admin_backup_report(self):

@@ -239,6 +239,18 @@
             c.appendChild(el('span', '', 'Coming up: ' + parts.join(', ')));
             items.push(c);
         }
+        var b = n.backup;
+        if (b && (b.stale || b.error)) {
+            var w = el('a', 'co-notice co-notice--warn');
+            w.href = '#section-mypatients';
+            w.addEventListener('click', function (e) { e.preventDefault(); showSection('mypatients'); });
+            w.appendChild(icon('cloud_off'));
+            var msg = b.error ? 'The last automatic backup failed. Please check it.'
+                : !b.last_ok_at ? 'No backup has been made yet. Open My Patients > Backup.'
+                : 'Last backup was ' + b.days_ago + (b.days_ago === 1 ? ' day' : ' days') + ' ago. Open My Patients > Backup.';
+            w.appendChild(el('span', '', msg));
+            items.push(w);
+        }
         if (!items.length) return null;
         var bar = el('div', 'co-notices');
         items.forEach(function (i) { bar.appendChild(i); });
