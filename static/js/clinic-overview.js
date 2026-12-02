@@ -69,7 +69,6 @@
         return card;
     }
 
-
     function miniStat(value, label) {
         var s = el('div', 'co-mini');
         s.appendChild(el('strong', '', String(value)));
@@ -257,7 +256,7 @@
         return bar;
     }
 
-    function dentistBlock(d, greeting, dateLabel, monthLabel) {
+    function dentistBlock(d, greeting, dateLabel, monthLabel, noticeBar) {
         var block = el('section', 'co-dentist');
 
         var banner = el('div', 'co-banner');
@@ -282,6 +281,7 @@
         stats.appendChild(stat('#section-reminders', 'reminders', 'notifications_active', d.followups_due || 0, 'Follow-ups This Week'));
         body.appendChild(stats);
         body.appendChild(upNext(d));
+        if (noticeBar) body.appendChild(noticeBar);   // clinic notices live inside the banner
         banner.appendChild(body);
 
         block.appendChild(banner);
@@ -294,33 +294,59 @@
         var root = document.getElementById('coDentists');
         root.textContent = '';
         var bar = notices(data.notices);
-        if (bar) root.appendChild(bar);
-        data.dentists.forEach(function (d) {
-            root.appendChild(dentistBlock(d, data.greeting, data.date_label, data.month_label));
+        data.dentists.forEach(function (d, i) {
+            root.appendChild(dentistBlock(d, data.greeting, data.date_label, data.month_label, i === 0 ? bar : null));
         });
     }
 
     function fail() {
         var root = document.getElementById('coDentists');
         if (root && !lastLoad) {
-            root.textContent = 'Could not load the clinic overview. Please try again.';
+            root.textContent = '';
+            var box = el('div', 'recent-empty');
+            box.appendChild(icon('cloud_off', 'recent-empty__icon'));
+            box.appendChild(el('p', '', 'Could not load the clinic overview.'));
+            var btn = el('button', '', 'Try again');
+            btn.type = 'button';
+            btn.addEventListener('click', function () {
+                root.textContent = 'Loading dentists...';
+                window.loadClinicOverview();
+            });
+            box.appendChild(btn);
+            root.appendChild(box);
         }
     }
 
     window.loadClinicOverview = function () {
         if (loading) return;
         loading = true;
-        fetch('/admin/clinic_overview', { credentials: 'same-origin' })
+        var ctrl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
+        fetch('/admin/clinic_overview', {
+            credentials: 'same-origin',
+            signal: ctrl ? ctrl.signal : undefined
+        })
             .then(function (r) { return r.json(); })
             .then(function (d) {
                 if (d && d.success) { render(d); lastLoad = Date.now(); } else { fail(); }
             })
             .catch(fail)
-            .then(function () { loading = false; });
+            .then(function () { clearTimeout(timer); loading = false; });
     };
 
     // Called by showSection(): refetch at most once a minute.
     window.clinicOverviewOpened = function () {
         if (Date.now() - lastLoad > 60000) window.loadClinicOverview();
     };
+
+    // Also start on page load when Clinic Overview is the open tab.
+    function autoStart() {
+        var sec = document.getElementById('section-clinicoverview');
+        if (sec && sec.classList.contains('active-section')) window.clinicOverviewOpened();
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', autoStart);
+    } else {
+        autoStart();
+    }
 })();

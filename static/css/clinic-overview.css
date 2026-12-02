@@ -172,3 +172,62 @@ body.dark-mode .co-day__bar { background: #1b2740; }
 body.dark-mode .co-notice { background: #131a26; border-color: #25324a; color: #8ab4ff; }
 body.dark-mode .co-notice:hover { background: #1b2740; }
 body.dark-mode .co-notice--warn { background: #2a2113; border-color: #5c4519; color: #fbbf6a; }
+
+/* Clinic notices inside the greeting banner */
+.co-banner .co-notices { margin: 14px 0 0; gap: 10px; }
+
+body .co-banner .co-notice {
+    background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .28);
+    color: #fff;
+    font-weight: 600;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+body .co-banner .co-notice:hover { background: rgba(255, 255, 255, .24); }
+
+body .co-banner .co-notice--warn {
+    background: rgba(255, 196, 87, .22);
+    border-color: rgba(255, 214, 140, .6);
+    color: #fff;
+}
+body .co-banner .co-notice--warn:hover { background: rgba(255, 196, 87, .34); }
+
+body.dark-mode .co-banner .co-notice {
+    background: rgba(255, 255, 255, .14);
+    border-color: rgba(255, 255, 255, .28);
+    color: #fff;
+}
+body.dark-mode .co-banner .co-notice--warn {
+    background: rgba(255, 196, 87, .22);
+    border-color: rgba(255, 214, 140, .6);
+    color: #fff;
+}
+
+/* Today's Schedule: no underlines, and two columns so a busy day stays short */
+.co-schedule .recent-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.co-schedule .recent-item,
+.co-schedule .recent-item:hover,
+.co-schedule .recent-item:focus,
+.co-schedule .recent-item *,
+.co-schedule .recent-item:hover * {
+    text-decoration: none;
+}
+.co-schedule .recent-item { min-width: 0; margin: 0; }
+.co-schedule .recent-info { min-width: 0; }
+.co-schedule .recent-info strong,
+.co-schedule .recent-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* "No appointments today" message spans both columns */
+.co-schedule .recent-empty { grid-column: 1 / -1; }
+
+@media (max-width: 900px) {
+    .co-schedule .recent-list { grid-template-columns: 1fr; }
+}

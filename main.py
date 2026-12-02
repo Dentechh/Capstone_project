@@ -361,7 +361,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         # (see _get_approve_snapshot_cached). Kept short so a write made by
         # another process can never leave the numbers stale for long.
         self._snapshot_lock = threading.Lock()
-        self.SNAPSHOT_TTL_SECONDS = 120
+        self.SNAPSHOT_TTL_SECONDS = int(os.getenv("SNAPSHOT_TTL_SECONDS", "600"))
 
     # ============================================================
     # CACHE HELPERS
@@ -437,7 +437,8 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         walk-in accounts included. This is the same set "My Patients" lists.
         _get_manageable_accounts_cached() only returns google/password logins,
         so using it for patient counts silently dropped every walk-in patient.
-        Short 60s cache because approving a patient does not invalidate it.
+        Cached for 10 minutes; it is cleared after every write request (see
+        _setup_snapshot_invalidation), so approving a patient refreshes it.
         """
         cached = self.cache.get("history_accounts_all")
         if cached is not None:
@@ -446,7 +447,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
             filter=FieldFilter("has_history", "==", True)
         )
         docs = [(doc.id, doc.to_dict() or {}) for doc in query.stream()]
-        self.cache.set("history_accounts_all", docs, ttl_seconds=60)
+        self.cache.set("history_accounts_all", docs, ttl_seconds=600)
         return docs
 
     def _get_patients_cached(self):
@@ -521,20 +522,29 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
             return rows
 
     def _invalidate_appointment_snapshots(self):
-        self.cache.invalidate_many(["approve_snapshot", "appointments_snapshot"])
+        self.cache.invalidate_many(
+            ["approve_snapshot", "appointments_snapshot", "history_accounts_all",
+             "clinic_overview_payload"]
+        )
 
     def _setup_snapshot_invalidation(self):
-        """Drop both snapshots after any request that may have written data.
+        """Drop the Approve / appointments / history snapshots after any
+        request that may have written data.
 
         Appointments and accepted bookings are written from dozens of routes,
         so instead of patching each one we clear the snapshots after every
         POST/PUT/PATCH/DELETE (and the /cron jobs, which are GET but write).
-        Plain page loads and polling never clear them."""
-        # Background pings that never touch appointments. They fire every few
-        # seconds / every minute per open tab, so counting them would keep the
-        # snapshots permanently empty and defeat the cache.
-        quiet_paths = {"/api/heartbeat", "/api/offline", "/admin/keepalive",
-                       "/mark_schedule_notifications_read"}
+        Plain page loads, polling and read-only POSTs (search, duplicate
+        check, avatar lookup) never clear them."""
+        # Background pings and read-only POSTs that never touch appointments.
+        # Counting them would keep the snapshots permanently empty and defeat
+        # the cache.
+        quiet_paths = {
+            "/api/heartbeat", "/api/offline", "/admin/keepalive",
+            "/mark_schedule_notifications_read",
+            "/search_patients", "/admin/check_duplicate_patient",
+            "/admin/patient_avatar",
+        }
         quiet_prefixes = ("/messages/", "/admin/messages/")
 
         @self.app.after_request
@@ -695,6 +705,9 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         preferring the denormalised values already on the account and falling
         back to the patient's own appointment history. See
         _get_account_contact_and_sex() for why the fallback is needed.
+
+        The fallback result (even a blank one) is remembered, so a row with a
+        permanently blank field does not re-query Firestore on every render.
         """
         data = account_data or {}
 
@@ -719,19 +732,22 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         ).strip()
 
         if not contact or not sex or not civil:
-            fb_contact, fb_sex, fb_civil = self._get_account_contact_and_sex(
-                account_uid, cache
-            )
-            # Save what the fallback found onto the account (only the fields
-            # the account itself was missing) so the next render reads it
-            # straight from the account and skips the appointment lookup.
-            self._heal_account_identity(
-                account_uid,
-                account_data,
-                contact="" if contact else fb_contact,
-                sex="" if sex else fb_sex,
-                civil="" if civil else fb_civil,
-            )
+            fb_key = f"identity_fb:{account_uid}"
+            fb = self.cache.get(fb_key)
+            if fb is None:
+                fb = self._get_account_contact_and_sex(account_uid, cache)
+                self.cache.set(fb_key, fb, ttl_seconds=self.CACHE_TTL_SECONDS)
+                # Save what the fallback found onto the account (only the
+                # fields the account itself was missing) so the next render
+                # reads it straight from the account.
+                self._heal_account_identity(
+                    account_uid,
+                    account_data,
+                    contact="" if contact else fb[0],
+                    sex="" if sex else fb[1],
+                    civil="" if civil else fb[2],
+                )
+            fb_contact, fb_sex, fb_civil = fb
             contact = contact or fb_contact
             sex = sex or fb_sex
             civil = civil or fb_civil
@@ -7625,6 +7641,11 @@ setTimeout(go,3000);})();
         if not session.get('admin_logged_in'):
             return jsonify({"success": False, "message": "Unauthorized"}), 403
 
+        # Same answer for every signed-in admin, so one short cache is enough.
+        cached_payload = self.cache.get("clinic_overview_payload")
+        if cached_payload is not None:
+            return jsonify(cached_payload)
+
         now = datetime.now(PH_TZ)
         today = now.date()
         week_days = [today + timedelta(days=i) for i in range(1, 8)]
@@ -7915,7 +7936,7 @@ setTimeout(go,3000);})();
                 "week": week_sum,
             })
 
-        return jsonify({
+        payload = {
             "success": True,
             "greeting": greeting,
             "date_label": f"{now:%A, %B} {now.day}, {now.year}",
@@ -7929,7 +7950,9 @@ setTimeout(go,3000);})();
                                   else len(set().union(*patient_sets.values())),
             },
             "dentists": dentists,
-        })
+        }
+        self.cache.set("clinic_overview_payload", payload, ttl_seconds=60)
+        return jsonify(payload)
 
     def search_patients(self):
         if not session.get('admin_logged_in'):
@@ -8227,6 +8250,7 @@ setTimeout(go,3000);})();
                     self._invalidate_patients_cache()
 
             self._invalidate_accounts_cache()
+            self.cache.invalidate(f"identity_fb:{uid}")
 
             age, _birth_year = self.compute_age_and_birth_year(birthday)
 

@@ -11,3 +11,4 @@ dentech_key
 
 firestore-debug.log
 seed_test_data.py
+wipe_seed_fast.py

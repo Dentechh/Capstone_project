@@ -24,7 +24,7 @@ function showSection(sectionId) {
             if (target) target.classList.add('active-section');
 
             const titles = {
-                'settings': 'Settings',
+                'settings': 'Clinic Management',
                 'dashboard': 'Dashboard Overview',
                 'clinicoverview': 'Clinic Overview',
                 'financialreports': 'Financial Reports',

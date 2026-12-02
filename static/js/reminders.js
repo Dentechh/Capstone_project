@@ -381,16 +381,13 @@ function load() {
             })
             .catch(function (e) { console.error('Reminders failed to load:', e); });
     }
-    function setBadge(n) {
-        if (!badge) return;
-        badge.hidden = !n;
-        badge.textContent = n > 9 ? '9+' : String(n || '');
+    // Sidebar badge intentionally disabled: the red count on "Reminders" is no longer shown.
+    function setBadge() {
+        if (badge) { badge.hidden = true; badge.textContent = ''; }
     }
     function refreshBadge() {
-        return fetch('/admin/reminders/count', { credentials: 'same-origin' })
-            .then(function (res) { return res.json(); })
-            .then(function (d) { if (d && d.success) setBadge(d.count || 0); })
-            .catch(function () { /* badge is best-effort */ });
+        setBadge();
+        return Promise.resolve();
     }
     /* ---------- patient change requests (appointments they booked) ---------- */
     var reqBox = $('remRequests'), reqList = $('remRequestsList'), reqN = $('remRequestsN');
