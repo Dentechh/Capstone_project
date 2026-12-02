@@ -447,7 +447,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
             filter=FieldFilter("has_history", "==", True)
         )
         docs = [(doc.id, doc.to_dict() or {}) for doc in query.stream()]
-        self.cache.set("history_accounts_all", docs, ttl_seconds=600)
+        self.cache.set("history_accounts_all", docs, ttl_seconds=1800)
         return docs
 
     def _get_patients_cached(self):
@@ -540,7 +540,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin,
         # Counting them would keep the snapshots permanently empty and defeat
         # the cache.
         quiet_paths = {
-            "/api/heartbeat", "/api/offline", "/admin/keepalive",
+            "/api/heartbeat", "/api/offline", "/admin/keepalive", "/admin_login",
             "/mark_schedule_notifications_read",
             "/search_patients", "/admin/check_duplicate_patient",
             "/admin/patient_avatar",
