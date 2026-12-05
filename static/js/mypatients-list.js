@@ -57,8 +57,7 @@ function buildMyPatientRow(p) {
                     existingBtn.setAttribute('data-lastname', fields.LastName || '');
                     existingBtn.setAttribute('data-contact', fields.ContactNumber || '');
                     existingBtn.setAttribute('data-sex', fields.Sex || '');
-                    tbody.insertBefore(row, tbody.firstChild);
-                    if (typeof renumberMyPatients === 'function') renumberMyPatients();
+                    loadMyPatientsPage(window.myPatientsState.page);
                     return;
                 }
 
@@ -285,7 +284,7 @@ function buildMyPatientRow(p) {
                 return card;
             }
 
-            window.myPatientsState = window.myPatientsState || { page: 1, pageSize: 30, total: 0, totalPages: 1 };
+            window.myPatientsState = window.myPatientsState || { page: 1, pageSize: 30, total: 0, totalPages: 1, sort: 'name_asc', search: '' };
 
             function renumberMyPatients() {
                 const tbody = document.querySelector('#myPatientsTable tbody');
@@ -359,7 +358,10 @@ tbody.classList.add('is-switching');
 const sel = document.getElementById('myPatientsPageSize');
                 if (sel) sel.value = state.pageSize;
 
-                fetch('/admin/my_patients_page?page=' + encodeURIComponent(state.page) + '&page_size=' + encodeURIComponent(state.pageSize))
+                fetch('/admin/my_patients_page?page=' + encodeURIComponent(state.page)
+                + '&page_size=' + encodeURIComponent(state.pageSize)
+                + '&sort=' + encodeURIComponent(state.sort)
+                + '&q=' + encodeURIComponent(state.search))
                     .then(function (res) { return res.json(); })
                     .then(function (result) {
                         if (!result.success) {
@@ -378,12 +380,7 @@ const sel = document.getElementById('myPatientsPageSize');
                         if (state.totalPages < 1) state.totalPages = 1;
                         if (state.page > state.totalPages) state.page = state.totalPages;
 
-                        const sortBtn = document.getElementById('sortMyPatientsBtn');
-                        if (state.page === 1 && typeof sortMyPatients === 'function') {
-                            sortMyPatients(true);
-                        } else if (sortBtn && sortBtn.getAttribute('data-sort') === 'asc' && typeof sortMyPatients === 'function') {
-                            sortMyPatients(true);
-                        }
+
 renumberMyPatients();
 renderMyPatientsPagination();
 if (sel) sel.value = state.pageSize;
@@ -412,20 +409,43 @@ requestAnimationFrame(function () { tbody.classList.remove('is-switching'); });
                 });
             });
 
-            // Live name search for the My Patients table (onkeyup in the section markup).
-        function filterMyPatients() {
-            // Names display as "LAST, FIRST MIDDLE", so match every typed word
-            // anywhere in the name: "mary camacho" still finds "CAMACHO, MARY JAY".
-            var terms = document.getElementById('myPatientSearch').value.toUpperCase().split(/[\s,]+/).filter(Boolean);
-            var table = document.getElementById('myPatientsTable');
-            var tbody = table.querySelector('tbody');
-            var rows = tbody.querySelectorAll('tr');
-            rows.forEach(function (row) {
-                var nameCell = row.querySelector('td[data-cell="name"]');
-                if (nameCell) {
-                    var textValue = nameCell.textContent || nameCell.innerText;
-                    var upper = textValue.toUpperCase();
-                    row.style.display = terms.every(function (t) { return upper.indexOf(t) > -1; }) ? '' : 'none';
+            // Live name search for the My Patients table (onkeyup in the section markup)
+
+            function updateMyPatientsSortButtons() {
+                const s = window.myPatientsState.sort;
+                const nameBtn = document.getElementById('sortMyPatientsBtn');
+                const dateBtn = document.getElementById('sortMyPatientsDateBtn');
+                if (nameBtn) {
+                    nameBtn.classList.toggle('active', s.indexOf('name') === 0);
+                    nameBtn.querySelector('.filter-btn__label').textContent = s === 'name_desc' ? 'Z-A' : 'A-Z';
+                    nameBtn.querySelector('.filter-btn__dir').textContent = s === 'name_desc' ? 'arrow_upward' : 'arrow_downward';
                 }
-            });
-        }
+                if (dateBtn) {
+                    dateBtn.classList.toggle('active', s.indexOf('recent') === 0);
+                    dateBtn.querySelector('.filter-btn__label').textContent = s === 'recent_asc' ? 'Oldest' : 'Newest';
+                    dateBtn.querySelector('.filter-btn__dir').textContent = s === 'recent_asc' ? 'arrow_upward' : 'arrow_downward';
+                }
+            }
+
+            function toggleMyPatientsNameSort() {
+                const st = window.myPatientsState;
+                st.sort = (st.sort === 'name_asc') ? 'name_desc' : 'name_asc';
+                updateMyPatientsSortButtons();
+                loadMyPatientsPage(1);
+            }
+
+            function toggleMyPatientsDateSort() {
+                const st = window.myPatientsState;
+                st.sort = (st.sort === 'recent_desc') ? 'recent_asc' : 'recent_desc';
+                updateMyPatientsSortButtons();
+                loadMyPatientsPage(1);
+            }
+
+            var _myPatientsSearchTimer = null;
+            function filterMyPatients() {
+                clearTimeout(_myPatientsSearchTimer);
+                _myPatientsSearchTimer = setTimeout(function () {
+                    window.myPatientsState.search = document.getElementById('myPatientSearch').value.trim();
+                    loadMyPatientsPage(1);
+                }, 250);
+            }

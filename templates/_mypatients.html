@@ -45,15 +45,15 @@
                             onkeyup="filterMyPatients()">
                     </div>
                     <div class="filter-group">
-                    <button type="button" id="sortMyPatientsBtn" class="btn-action filter-btn filter-btn--sort"
-                        data-sort="desc" onclick="sortMyPatients()">
+                        <button type="button" id="sortMyPatientsBtn" class="btn-action filter-btn filter-btn--sort active"
+                        onclick="toggleMyPatientsNameSort()">
                             <span class="material-symbols-rounded" aria-hidden="true">sort_by_alpha</span>
                             <span class="filter-btn__label">A-Z</span>
                             <span class="material-symbols-rounded filter-btn__dir"
                                 aria-hidden="true">arrow_upward</span>
                         </button>
-                        <button type="button" id="sortMyPatientsDateBtn" class="btn-action filter-btn filter-btn--sort"
-                            onclick="sortMyPatientsByDate()">
+                            <button type="button" id="sortMyPatientsDateBtn" class="btn-action filter-btn filter-btn--sort"
+                            onclick="toggleMyPatientsDateSort()">
                             <span class="material-symbols-rounded" aria-hidden="true">calendar_today</span>
                             <span class="filter-btn__label">Newest</span>
                             <span class="material-symbols-rounded filter-btn__dir"

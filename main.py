@@ -6528,133 +6528,119 @@ setTimeout(go,3000);})();
     
     
     
-    def _fetch_my_patients_page(self, page=1, page_size=None):
-        """
-        Returns one page of 'My Patients' rows (accounts with has_history=True),
-        newest-approved-first, with page-based pagination (page numbers).
-        """
-        try:
-            page = int(page)
-        except (TypeError, ValueError):
-            page = 1
-        if page < 1:
-            page = 1
-        page_size = page_size or 30
-        try:
-            page_size = int(page_size)
-        except (TypeError, ValueError):
-            page_size = 30
-        if page_size not in (20, 30):
-            # allow a couple of sensible sizes, default to 30 otherwise
+    def _fetch_my_patients_page(self, page=1, page_size=None, sort="name_asc", search=""):
+            """
+            One page of 'My Patients'. The WHOLE list is filtered and sorted first,
+            then sliced, so A-Z really runs across all pages.
+            sort: name_asc | name_desc | recent_desc | recent_asc
+            """
+            try:
+                page = int(page)
+            except (TypeError, ValueError):
+                page = 1
+            if page < 1:
+                page = 1
+            try:
+                page_size = int(page_size or 30)
+            except (TypeError, ValueError):
+                page_size = 30
             if page_size < 1:
                 page_size = 30
             if page_size > 100:
                 page_size = 100
 
-        # total count (cheap aggregation)
-        try:
-            total = (
-                self.db.collection(self.Customer_Account)
-                .where(filter=FieldFilter("has_history", "==", True))
-                .count().get()[0][0].value
-            )
-        except Exception as e:
-            print(f"MY PATIENTS COUNT FALLBACK: {e}")
-            total = sum(
-                1 for _, d in self._get_manageable_accounts_cached()
-                if d.get("has_history")
-            )
+            def _display(d):
+                return (
+                    self.format_patient_display_name(
+                        d.get("firstname"), d.get("middlename"), d.get("lastname")
+                    ) or d.get("name") or ""
+                )
 
-        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
-        if page > total_pages:
-            page = total_pages
+            accounts = list(self._get_history_accounts_cached())
 
-        offset = (page - 1) * page_size
+            # --- search across ALL patients, not just the visible page ---
+            terms = [t for t in re.split(r"[\s,]+", (search or "").lower()) if t]
+            if terms:
+                accounts = [
+                    (uid, d) for uid, d in accounts
+                    if all(t in _display(d).lower() for t in terms)
+                ]
 
-        query = (
-            self.db.collection(self.Customer_Account)
-            .where(filter=FieldFilter("has_history", "==", True))
-            .order_by("last_approved_at", direction="DESCENDING")
-            .offset(offset)
-            .limit(page_size)
-        )
-        docs = list(query.stream())
+            # --- sort the whole list ---
+            if sort in ("recent_desc", "recent_asc"):
+                has_val = [(u, d) for u, d in accounts if d.get("last_approved_at")]
+                no_val = [(u, d) for u, d in accounts if not d.get("last_approved_at")]
+                has_val.sort(
+                    key=lambda x: (str(x[1].get("last_approved_at")), x[0]),
+                    reverse=(sort == "recent_desc"),
+                )
+                accounts = has_val + no_val  # never-approved go last
+            else:
+                accounts.sort(
+                    key=lambda x: (_display(x[1]).casefold(), x[0]),
+                    reverse=(sort == "name_desc"),
+                )
 
-        has_more = offset + len(docs) < total
-        # keep docs as-is (page_size)
+            total = len(accounts)
+            total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+            if page > total_pages:
+                page = total_pages
+            offset = (page - 1) * page_size
+            page_accounts = accounts[offset:offset + page_size]
 
-        # Was: one Firestore query per row to find its linked patient_id.
-        # Now: one cached lookup map shared across the whole page.
-        account_to_patient = self._get_account_to_patient_map()
+            account_to_patient = self._get_account_to_patient_map()
+            patients_by_id = {pid: data for pid, data in self._get_patients_cached()}
 
-        # NEW: patient_id -> full Patients doc, reusing the SAME cached
-        # scan _get_account_to_patient_map() already pulled from, so
-        # Birthday joins in for free -- no extra per-row Firestore reads.
-        patients_by_id = {pid: data for pid, data in self._get_patients_cached()}
+            rows = []
+            identity_cache = {}
+            for account_uid, account_data in page_accounts:
+                patient_id = account_to_patient.get(account_uid, "")
 
-        rows = []
-        # Shared across the page so a row needing the fallback is only
-        # ever read once.
-        identity_cache = {}
-        for doc in docs:
-            account_uid = doc.id
-            account_data = doc.to_dict()
+                birthday = ""
+                if patient_id:
+                    birthday = patients_by_id.get(patient_id, {}).get("birthday", "")
 
-            patient_id = account_to_patient.get(account_uid, "")
+                age, birth_year = self.compute_age_and_birth_year(birthday)
 
-            birthday = ""
-            if patient_id:
-                birthday = patients_by_id.get(patient_id, {}).get("birthday", "")
+                first = account_data.get("firstname") or ""
+                last = account_data.get("lastname") or ""
 
-            age, birth_year = self.compute_age_and_birth_year(birthday)
+                contact_number, sex, civil_status = self._resolve_account_identity(
+                    account_uid, account_data, identity_cache
+                )
 
-            first = account_data.get("firstname") or ""
-            last = account_data.get("lastname") or ""
+                rows.append({
+                    "patient_id": patient_id,
+                    "uid": account_uid,
+                    "first_name": first,
+                    "middle_name": account_data.get("middlename", ""),
+                    "last_name": last,
+                    "full_name": f"{first} {last}".strip()
+                    or account_data.get("name") or "",
+                    "display_name": self.format_patient_display_name(
+                        first, account_data.get("middlename", ""), last
+                    ) or account_data.get("name") or "",
+                    "contact_number": contact_number,
+                    "email": account_data.get("email", ""),
+                    "birthday": birthday,
+                    "age": age,
+                    "birth_year": birth_year,
+                    "sex": sex,
+                    "civil_status": civil_status,
+                    "most_recent_appointment": account_data.get("last_approved_at", ""),
+                })
 
-            # Auto-pulled from the patient's most recently approved
-            # appointment (whether self-booked or dentist-entered), kept in
-            # sync in approve()/admin_create_appointment()/the merge paths
-            # and still admin-editable via EDIT -- but the account doc does
-            # not always carry them, so fall back to the appointment history.
-            contact_number, sex, civil_status = self._resolve_account_identity(
-                account_uid, account_data, identity_cache
-            )
-
-            rows.append({
-                "patient_id": patient_id,
-                "uid": account_uid,
-                "first_name": first,
-                "middle_name": account_data.get("middlename", ""),
-                "last_name": last,
-                # Prefer the editable name parts. A Google account's "name"
-                # is the Google profile name and can disagree with what the
-                # admin set here; it is only a fallback for accounts that
-                # genuinely have no name parts yet.
-                "full_name": f"{first} {last}".strip()
-                or account_data.get("name") or "",
-                "display_name": self.format_patient_display_name(
-                    first, account_data.get("middlename", ""), last
-                ) or account_data.get("name") or "",
-                "contact_number": contact_number,
-                "email": account_data.get("email", ""),
-                "birthday": birthday,
-                "age": age,
-                "birth_year": birth_year,
-                "sex": sex,
-                "civil_status": civil_status,
-                "most_recent_appointment": account_data.get("last_approved_at", ""),
-            })
-
-        return rows, total, page, page_size, total_pages
+            return rows, total, page, page_size, total_pages
 
     def admin_my_patients_page(self):
         if not session.get('admin_logged_in'):
             return jsonify({"success": False, "message": "Unauthorized"}), 403
 
-        page = request.args.get("page", "1")
-        page_size = request.args.get("page_size", "30")
         rows, total, page, page_size, total_pages = self._fetch_my_patients_page(
-            page=page, page_size=page_size
+            page=request.args.get("page", "1"),
+            page_size=request.args.get("page_size", "30"),
+            sort=request.args.get("sort", "name_asc"),
+            search=request.args.get("q", ""),
         )
 
         return jsonify({
@@ -6665,7 +6651,27 @@ setTimeout(go,3000);})();
             "page_size": page_size,
             "total_pages": total_pages
         })
-    
+        
+    def admin_my_patients_page(self):
+        if not session.get('admin_logged_in'):
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+
+        rows, total, page, page_size, total_pages = self._fetch_my_patients_page(
+            page=request.args.get("page", "1"),
+            page_size=request.args.get("page_size", "30"),
+            sort=request.args.get("sort", "name_asc"),
+            search=request.args.get("q", ""),
+        )
+
+        return jsonify({
+            "success": True,
+            "rows": rows,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": total_pages
+        })
+
     
     def _fetch_manageable_accounts_page(self, cursor=None):
         """
