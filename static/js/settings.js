@@ -17,6 +17,9 @@
  *
  * Section 5 - About page: the dentist section of the public About page
  * (Settings/about_info).
+ *
+ * Section 6 - Location page: hours, parking, transport, landmarks and map of the
+ * public Location page (Settings/location_info).
  */
 (function () {
     'use strict';
@@ -309,6 +312,74 @@
                 if (d && d.success) {
                     fill(d.about);
                     toast('About page saved.');
+                } else {
+                    showError((d && d.message) || 'Could not save it.');
+                }
+            });
+        });
+        Object.keys(fields).forEach(function (k) {
+            fields[k].addEventListener('input', function () { showError(''); });
+        });
+
+        if ('MutationObserver' in window) {
+            var wasOpen = section.classList.contains('active-section');
+            new MutationObserver(function () {
+                var open = section.classList.contains('active-section');
+                if (open && !wasOpen) load();
+                wasOpen = open;
+            }).observe(section, { attributes: true, attributeFilter: ['class'] });
+        }
+        load();
+    })();
+
+    /* Section 6 - Location page: one form; the server keeps it in
+       Settings/location_info and the Location page reads it. */
+    (function setupLocation() {
+        var form = document.getElementById('setLocationForm');
+        if (!form) return;
+        var fields = {
+            intro: document.getElementById('setLocIntro'),
+            weekday_hours: document.getElementById('setLocWeekday'),
+            sunday_hours: document.getElementById('setLocSunday'),
+            parking: document.getElementById('setLocParking'),
+            transport: document.getElementById('setLocTransport'),
+            landmarks: document.getElementById('setLocLandmarks'),
+            directions_query: document.getElementById('setLocDirections'),
+            map_embed: document.getElementById('setLocMap')
+        };
+        var listFields = { transport: true, landmarks: true };
+        var saveBtn = document.getElementById('setLocationSave');
+        var errEl = document.getElementById('setLocationErr');
+
+        function showError(message) {
+            errEl.textContent = message || '';
+            errEl.hidden = !message;
+        }
+        function fill(l) {
+            Object.keys(fields).forEach(function (k) {
+                var v = l && l[k];
+                if (listFields[k]) v = Array.isArray(v) ? v.join('\n') : '';
+                fields[k].value = v || '';
+            });
+        }
+        function load() {
+            return fetch('/admin/settings/location', { credentials: 'same-origin', cache: 'no-store' })
+                .then(function (res) { return res.json(); })
+                .then(function (d) { if (d && d.success) fill(d.location); })
+                .catch(function () { /* leave the form as it is */ });
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            showError('');
+            var data = {};
+            Object.keys(fields).forEach(function (k) { data[k] = fields[k].value.trim(); });
+            saveBtn.disabled = true;
+            post('/admin/settings/location/save', data).then(function (d) {
+                saveBtn.disabled = false;
+                if (d && d.success) {
+                    fill(d.location);
+                    toast('Location page saved.');
                 } else {
                     showError((d && d.message) || 'Could not save it.');
                 }

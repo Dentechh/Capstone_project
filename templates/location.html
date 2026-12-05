@@ -67,7 +67,7 @@
 <main class="location-container">
     <div class="location-header">
         <h2>Find Our Clinic</h2>
-        <p>Visit us at our Iloilo City branch for professional dental care.</p>
+        <p>{{ location_info.intro }}</p>
     </div>
 
     <!-- Map Section -->
@@ -81,14 +81,14 @@
         <div class="panel-content">
             <div class="map-wrapper">
                 <iframe
-                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1386.1258752551635!2d122.547809540144!3d10.691528390163079!2m3!1f0!2f0!3f0!3m2!1i1920!2i1080!4f13.1!3m3!1m2!1s0x33aee5004495b601%3A0xc688e2331fc39ebb!2sCapizonda%20Dental%20Clinic!5e0!3m2!1sen!2sph!4v1774356375938!5m2!1sen!2sph"
+                    src="{{ location_info.map_embed }}"
                     allowfullscreen=""
                     loading="lazy"
                     referrerpolicy="no-referrer-when-downgrade"
                     aria-label="Capizonda Dental Clinic location on Google Maps">
                 </iframe>
                 <div class="map-actions">
-                    <a href="https://www.google.com/maps/dir/?api=1&destination=Capizonda+Dental+Clinic" target="_blank" rel="noopener" class="btn-directions">
+                    <a href="https://www.google.com/maps/dir/?api=1&destination={{ location_info.directions_query | urlencode }}" target="_blank" rel="noopener" class="btn-directions">
                         <span class="material-symbols-rounded">directions</span>
                         Get Directions
                     </a>
@@ -110,17 +110,17 @@
             <div class="panel-content">
                 <div class="info-card">
                     <h4>Our Address</h4>
-                    <p>241-B Lopez Jaena St, Molo, Iloilo City, 5000 Iloilo</p>
+                    <p>{{ clinic_info.address }}</p>
 
                     <h4>Contact Details</h4>
                     <ul class="info-list">
                         <li>
                             <span class="material-symbols-rounded">call</span>
-                            <span>0962 687 6076</span>
+                            <span>{{ clinic_info.phone }}</span>
                         </li>
                         <li>
                             <span class="material-symbols-rounded">mail</span>
-                            <span>capizondadental@gmail.com</span>
+                            <span>{{ clinic_info.email }}</span>
                         </li>
                     </ul>
 
@@ -128,11 +128,11 @@
                     <ul class="info-list hours-list">
                         <li>
                             <span>Monday - Saturday</span>
-                            <span class="hours">8:00 AM - 5:00 PM</span>
+                            <span class="hours">{{ location_info.weekday_hours }}</span>
                         </li>
                         <li>
                             <span>Sunday</span>
-                            <span class="hours">No walk-in, early appointments only</span>
+                            <span class="hours">{{ location_info.sunday_hours }}</span>
                         </li>
                     </ul>
                 </div>
@@ -150,18 +150,16 @@
             <div class="panel-content">
                 <div class="info-card">
                     <h4>Parking Information</h4>
-                    <p>Two designated parking spots are available for patients, with street parking also nearby. Please allow extra time during peak hours.</p>
+                    <p>{{ location_info.parking }}</p>
 
                     <h4>Public Transportation</h4>
                     <ul class="info-list">
+                        {% for line in location_info.transport %}
                         <li>
-                            <span class="material-symbols-rounded">directions_bus</span>
-                            <span>Jeepneys along Lopez Jaena St. and nearby routes in Molo, Iloilo City.</span>
+                            <span class="material-symbols-rounded">{{ 'directions_bus' if loop.first else 'place' }}</span>
+                            <span>{{ line }}</span>
                         </li>
-                        <li>
-                            <span class="material-symbols-rounded">place</span>
-                            <span>Near Baluarte Elementary School and Molo Church — crossing through San Juan to Villa (Villa-Oton Blvd.), easy to spot from main roads.</span>
-                        </li>
+                        {% endfor %}
                     </ul>
                 </div>
             </div>
@@ -179,18 +177,12 @@
                 <div class="info-card">
                     <h4>Nearby Landmarks</h4>
                     <ul class="info-list landmarks-list">
+                        {% for line in location_info.landmarks %}
                         <li>
-                            <span class="material-symbols-rounded">school</span>
-                            <span>Baluarte Elementary School</span>
+                            <span class="material-symbols-rounded">place</span>
+                            <span>{{ line }}</span>
                         </li>
-                        <li>
-                            <span class="material-symbols-rounded">church</span>
-                            <span>Molo Church (St. Anne Parish)</span>
-                        </li>
-                        <li>
-                            <span class="material-symbols-rounded">navigation</span>
-                            <span>Crossing through San Juan to Villa (Villa-Oton Blvd.)</span>
-                        </li>
+                        {% endfor %}
                     </ul>
                 </div>
             </div>
@@ -239,15 +231,15 @@
             <ul>
                 <li>
                     <span class="material-symbols-rounded footer-icon">location_on</span>
-                    231 Lopez Jaena St, Molo, Iloilo City
+                    {{ clinic_info.address }}
                 </li>
                 <li>
                     <span class="material-symbols-rounded footer-icon">phone</span>
-                    0962 687 6076
+                    {{ clinic_info.phone }}
                 </li>
                 <li>
                     <span class="material-symbols-rounded footer-icon">email</span>
-                    capizondadental@gmail.com
+                    {{ clinic_info.email }}
                 </li>
             </ul>
         </div>
@@ -255,7 +247,7 @@
         <div class="footer-socials">
             <h4>FOLLOW US</h4>
             <div class="social-links">
-                <a href="https://www.facebook.com/profile.php?id=61564525660056" target="_blank" rel="noopener">
+                <a href="{{ clinic_info.facebook }}" target="_blank" rel="noopener">
                     <svg class="footer-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
                     Facebook Page
                 </a>

@@ -34,6 +34,7 @@ function showSection(sectionId) {
                 'records': 'Patient Database',
                 'patientdashboard': 'Patient Dashboard',
                 'mypatients': 'My Patients',
+                'patientsdata': 'Patients Data',
                 'usermanagement': 'User Management',
                 'activitylog': 'Activity Log',
                 'messages': 'Messages',
@@ -49,6 +50,7 @@ function showSection(sectionId) {
                 'records': 'database',
                 'patientdashboard': 'person',
                 'mypatients': 'people',
+                'patientsdata': 'file_save',
                 'usermanagement': 'manage_accounts',
                 'activitylog': 'history',
                 'messages': 'chat',
@@ -122,6 +124,12 @@ function showSection(sectionId) {
                 window._lazyLoaded.mypatients = true;
                 container.innerHTML = '';
                 if (typeof loadMyPatientsPage === 'function') loadMyPatientsPage(1);
+                return;
+            }
+            if (sectionId === 'patientsdata') {
+                if (window._lazyLoaded.patientsdata) return;
+                window._lazyLoaded.patientsdata = true;
+                if (typeof loadPatientsDataPage === 'function') loadPatientsDataPage(1);
                 return;
             }
             const cfg = LAZY_SECTIONS[sectionId];

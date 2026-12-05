@@ -1669,7 +1669,7 @@ resetPasswordBtn.addEventListener("click", async () => {
             { q: "How much is a dental implant?", a: "The cost varies depending on the implant, crown, materials, and whether additional procedures are required." },
             { q: "What is the name of the dentist?", a: "Dr. Julix Dionne Capizonda, DMD" },
             { q: "What is the educational background of the dentist?", a: "He graduated in Iloilo Doctor's College. He obtained a degree in Dental Medicine." },
-            { q: "Where the clinic is located?", a: "It located in 231 Lopez Jaena st. Molo Baluarte, West habog-habog, Iloilo City, 5000." }
+            { q: "Where the clinic is located?", a: {{ ("It is located at " ~ clinic_info.address ~ ".") | tojson }} }
         ];
 
         const categories = [

@@ -13,11 +13,13 @@ from email.message import EmailMessage
 from dentists import DentistsMixin
 from messaging import MessagingMixin
 from patient_backup import BackupMixin
+from patient_docx import PatientDocxMixin
 from reminders import RemindersMixin
 from settings import SettingsMixin
 from services_list import ServicesMixin
 from clinic_info import ClinicInfoMixin
 from about_info import AboutInfoMixin
+from location_info import LocationInfoMixin
 
 import bleach
 import firebase_admin
@@ -190,7 +192,7 @@ class BaseFlaskApp:
         return self._app.render_template(template, **kwargs)
 
 
-class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, RemindersMixin, SettingsMixin, DentistsMixin, ServicesMixin, ClinicInfoMixin, AboutInfoMixin):
+class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixin, RemindersMixin, SettingsMixin, DentistsMixin, ServicesMixin, ClinicInfoMixin, AboutInfoMixin, LocationInfoMixin):
     """
     4 Pillars of OOP:
     1. Encapsulation - State and behavior in one class
@@ -2951,6 +2953,7 @@ setTimeout(go,3000);})();
         "/admin/backup/export": ("patients", "Downloaded a patient data backup"),
         "/admin/backup/import": ("patients", "Restored a patient data backup"),
         "/admin/backup/report": ("patients", "Downloaded a patient records document"),
+        "/admin/patient_docx": ("patients", "Downloaded a patient's data document"),
         "/save_dental_record": ("patients", "Saved a dental record"),
         "/admin/assign_dentist": ("appointments", "Assigned a dentist"),
         "/approve": ("appointments", "Responded to an appointment"),
@@ -2984,6 +2987,7 @@ setTimeout(go,3000);})();
         "/approve", "/admin/create_appointment", "/admin/reschedule_appointment",
         "/admin/update_treatment_record", "/admin/delete_treatment_record",
         "/admin/record_payment", "/admin/mark_plan_paid",
+        "/admin/patient_docx",
     }
 
     def role_for_email(self, email):
@@ -6529,108 +6533,108 @@ setTimeout(go,3000);})();
     
     
     def _fetch_my_patients_page(self, page=1, page_size=None, sort="name_asc", search=""):
-            """
-            One page of 'My Patients'. The WHOLE list is filtered and sorted first,
-            then sliced, so A-Z really runs across all pages.
-            sort: name_asc | name_desc | recent_desc | recent_asc
-            """
-            try:
-                page = int(page)
-            except (TypeError, ValueError):
-                page = 1
-            if page < 1:
-                page = 1
-            try:
-                page_size = int(page_size or 30)
-            except (TypeError, ValueError):
-                page_size = 30
-            if page_size < 1:
-                page_size = 30
-            if page_size > 100:
-                page_size = 100
+        """
+        One page of 'My Patients'. The WHOLE list is filtered and sorted first,
+        then sliced, so A-Z really runs across all pages.
+        sort: name_asc | name_desc | recent_desc | recent_asc
+        """
+        try:
+            page = int(page)
+        except (TypeError, ValueError):
+            page = 1
+        if page < 1:
+            page = 1
+        try:
+            page_size = int(page_size or 30)
+        except (TypeError, ValueError):
+            page_size = 30
+        if page_size < 1:
+            page_size = 30
+        if page_size > 100:
+            page_size = 100
 
-            def _display(d):
-                return (
-                    self.format_patient_display_name(
-                        d.get("firstname"), d.get("middlename"), d.get("lastname")
-                    ) or d.get("name") or ""
-                )
+        def _display(d):
+            return (
+                self.format_patient_display_name(
+                    d.get("firstname"), d.get("middlename"), d.get("lastname")
+                ) or d.get("name") or ""
+            )
 
-            accounts = list(self._get_history_accounts_cached())
+        accounts = list(self._get_history_accounts_cached())
 
-            # --- search across ALL patients, not just the visible page ---
-            terms = [t for t in re.split(r"[\s,]+", (search or "").lower()) if t]
-            if terms:
-                accounts = [
-                    (uid, d) for uid, d in accounts
-                    if all(t in _display(d).lower() for t in terms)
-                ]
+        # --- search across ALL patients, not just the visible page ---
+        terms = [t for t in re.split(r"[\s,]+", (search or "").lower()) if t]
+        if terms:
+            accounts = [
+                (uid, d) for uid, d in accounts
+                if all(t in _display(d).lower() for t in terms)
+            ]
 
-            # --- sort the whole list ---
-            if sort in ("recent_desc", "recent_asc"):
-                has_val = [(u, d) for u, d in accounts if d.get("last_approved_at")]
-                no_val = [(u, d) for u, d in accounts if not d.get("last_approved_at")]
-                has_val.sort(
-                    key=lambda x: (str(x[1].get("last_approved_at")), x[0]),
-                    reverse=(sort == "recent_desc"),
-                )
-                accounts = has_val + no_val  # never-approved go last
-            else:
-                accounts.sort(
-                    key=lambda x: (_display(x[1]).casefold(), x[0]),
-                    reverse=(sort == "name_desc"),
-                )
+        # --- sort the whole list ---
+        if sort in ("recent_desc", "recent_asc"):
+            has_val = [(u, d) for u, d in accounts if d.get("last_approved_at")]
+            no_val = [(u, d) for u, d in accounts if not d.get("last_approved_at")]
+            has_val.sort(
+                key=lambda x: (str(x[1].get("last_approved_at")), x[0]),
+                reverse=(sort == "recent_desc"),
+            )
+            accounts = has_val + no_val  # never-approved go last
+        else:
+            accounts.sort(
+                key=lambda x: (_display(x[1]).casefold(), x[0]),
+                reverse=(sort == "name_desc"),
+            )
 
-            total = len(accounts)
-            total_pages = (total + page_size - 1) // page_size if total > 0 else 1
-            if page > total_pages:
-                page = total_pages
-            offset = (page - 1) * page_size
-            page_accounts = accounts[offset:offset + page_size]
+        total = len(accounts)
+        total_pages = (total + page_size - 1) // page_size if total > 0 else 1
+        if page > total_pages:
+            page = total_pages
+        offset = (page - 1) * page_size
+        page_accounts = accounts[offset:offset + page_size]
 
-            account_to_patient = self._get_account_to_patient_map()
-            patients_by_id = {pid: data for pid, data in self._get_patients_cached()}
+        account_to_patient = self._get_account_to_patient_map()
+        patients_by_id = {pid: data for pid, data in self._get_patients_cached()}
 
-            rows = []
-            identity_cache = {}
-            for account_uid, account_data in page_accounts:
-                patient_id = account_to_patient.get(account_uid, "")
+        rows = []
+        identity_cache = {}
+        for account_uid, account_data in page_accounts:
+            patient_id = account_to_patient.get(account_uid, "")
 
-                birthday = ""
-                if patient_id:
-                    birthday = patients_by_id.get(patient_id, {}).get("birthday", "")
+            birthday = ""
+            if patient_id:
+                birthday = patients_by_id.get(patient_id, {}).get("birthday", "")
 
-                age, birth_year = self.compute_age_and_birth_year(birthday)
+            age, birth_year = self.compute_age_and_birth_year(birthday)
 
-                first = account_data.get("firstname") or ""
-                last = account_data.get("lastname") or ""
+            first = account_data.get("firstname") or ""
+            last = account_data.get("lastname") or ""
 
-                contact_number, sex, civil_status = self._resolve_account_identity(
-                    account_uid, account_data, identity_cache
-                )
+            contact_number, sex, civil_status = self._resolve_account_identity(
+                account_uid, account_data, identity_cache
+            )
 
-                rows.append({
-                    "patient_id": patient_id,
-                    "uid": account_uid,
-                    "first_name": first,
-                    "middle_name": account_data.get("middlename", ""),
-                    "last_name": last,
-                    "full_name": f"{first} {last}".strip()
-                    or account_data.get("name") or "",
-                    "display_name": self.format_patient_display_name(
-                        first, account_data.get("middlename", ""), last
-                    ) or account_data.get("name") or "",
-                    "contact_number": contact_number,
-                    "email": account_data.get("email", ""),
-                    "birthday": birthday,
-                    "age": age,
-                    "birth_year": birth_year,
-                    "sex": sex,
-                    "civil_status": civil_status,
-                    "most_recent_appointment": account_data.get("last_approved_at", ""),
-                })
+            rows.append({
+                "patient_id": patient_id,
+                "uid": account_uid,
+                "first_name": first,
+                "middle_name": account_data.get("middlename", ""),
+                "last_name": last,
+                "full_name": f"{first} {last}".strip()
+                or account_data.get("name") or "",
+                "display_name": self.format_patient_display_name(
+                    first, account_data.get("middlename", ""), last
+                ) or account_data.get("name") or "",
+                "contact_number": contact_number,
+                "email": account_data.get("email", ""),
+                "birthday": birthday,
+                "age": age,
+                "birth_year": birth_year,
+                "sex": sex,
+                "civil_status": civil_status,
+                "most_recent_appointment": account_data.get("last_approved_at", ""),
+            })
 
-            return rows, total, page, page_size, total_pages
+        return rows, total, page, page_size, total_pages
 
     def admin_my_patients_page(self):
         if not session.get('admin_logged_in'):
@@ -6651,28 +6655,7 @@ setTimeout(go,3000);})();
             "page_size": page_size,
             "total_pages": total_pages
         })
-        
-    def admin_my_patients_page(self):
-        if not session.get('admin_logged_in'):
-            return jsonify({"success": False, "message": "Unauthorized"}), 403
 
-        rows, total, page, page_size, total_pages = self._fetch_my_patients_page(
-            page=request.args.get("page", "1"),
-            page_size=request.args.get("page_size", "30"),
-            sort=request.args.get("sort", "name_asc"),
-            search=request.args.get("q", ""),
-        )
-
-        return jsonify({
-            "success": True,
-            "rows": rows,
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": total_pages
-        })
-
-    
     def _fetch_manageable_accounts_page(self, cursor=None):
         """
         User Management page: real (non-walk-in) accounts, alphabetical
@@ -14081,12 +14064,14 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/admin/braces_proposals/seen", methods=["POST"])(self.admin_braces_proposals_seen)
         self._register_message_routes()
         self._register_backup_routes()
+        self._register_patient_docx_routes()
         self._register_reminder_routes()
         self._register_settings_routes()
         self._register_services_routes()
         self._register_dentist_routes()
         self._register_clinic_info_routes()
         self._register_about_info_routes()
+        self._register_location_info_routes()
 
 
 

@@ -193,15 +193,15 @@
             <ul>
                 <li>
                     <svg class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
-                    231 Lopez Jaena St, Molo, Iloilo City
+                    {{ clinic_info.address }}
                 </li>
                 <li>
                     <svg class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.94 19.94 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.94 19.94 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                    0962 687 6076
+                    {{ clinic_info.phone }}
                 </li>
                 <li>
                     <svg class="footer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                    capizondadental@gmail.com
+                    {{ clinic_info.email }}
                 </li>
             </ul>
         </div>
@@ -209,7 +209,7 @@
         <div class="footer-socials">
             <h4>FOLLOW US</h4>
             <div class="social-links">
-                <a href="https://www.facebook.com/profile.php?id=61564525660056" target="_blank">
+                <a href="{{ clinic_info.facebook }}" target="_blank">
                     <img src="https://img.icons8.com/ios-filled/50/blue/facebook--v1.png" alt="Facebook" style="width: 24px;">
                     Facebook Page
                 </a>
@@ -1200,7 +1200,7 @@ resetPasswordBtn.addEventListener("click", async () => {
         { q: "How much is a dental implant?", a: "The cost varies depending on the implant, crown, materials, and whether additional procedures are required." },
         { q: "What is the name of the dentist?", a: "Dr. Julix Dionne Capizonda, DMD" },
         { q: "What is the educational background of the dentist?", a: "He graduated in Iloilo Doctor's College. He obtained a degree in Dental Medicine." },
-        { q: "Where the clinic is located?", a: "It located in 231 Lopez Jaena st. Molo Baluarte, West habog-habog, Iloilo City, 5000." }
+        { q: "Where the clinic is located?", a: {{ ("It is located at " ~ clinic_info.address ~ ".") | tojson }} }
     ];
 
     const categories = [

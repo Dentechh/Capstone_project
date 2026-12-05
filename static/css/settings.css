@@ -39,7 +39,8 @@
 .set-list--cols .set-empty{grid-column:1 / -1;}
 
 /* Clinic information: a small form instead of a list */
-#section-settings #setClinic,#section-settings #setAbout{grid-column:1 / -1;}
+#section-settings #setClinic,#section-settings #setAbout,#section-settings #setLocation{grid-column:1 / -1;}
+.set-hint{font-size:12px;font-weight:400;color:#64748b;}
 .set-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;}
 .set-field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:#334155;}
 .set-field--wide{grid-column:1 / -1;}
@@ -67,6 +68,7 @@ body.dark-mode .set-btn:hover{background:rgba(255,255,255,.06);}
 body.dark-mode .set-btn--danger{color:#f87171;border-color:#7f3535;}
 body.dark-mode .set-btn--danger:hover{background:rgba(248,113,113,.1);}
 body.dark-mode .set-field{color:#cbd5e1;}
+body.dark-mode .set-hint{color:#94a3b8;}
 body.dark-mode .set-field input,body.dark-mode .set-field textarea{background:#0b1220;border-color:#33415a;color:#e2e8f0;}
 body.dark-mode .set-field input:focus,body.dark-mode .set-field textarea:focus{border-color:#2dd4bf;box-shadow:0 0 0 3px rgba(45,212,191,.2);}
 

@@ -78,6 +78,49 @@
                 <p class="set-err" id="setAboutErr" role="alert" hidden></p>
             </div>
 
+            <div class="set-card" id="setLocation">
+                <div class="set-card__head">
+                    <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">location_on</span></span>
+                    <div class="set-card__text">
+                        <h3>Location page</h3>
+                        <p>The public <strong>Location</strong> page: map, operating hours, parking, public transportation and nearby landmarks. The address, contact number and email on that page come from <strong>Clinic information</strong> above.</p>
+                    </div>
+                </div>
+
+                <form class="set-form" id="setLocationForm" autocomplete="off">
+                    <label class="set-field set-field--wide" for="setLocIntro">Sentence under &ldquo;Find Our Clinic&rdquo;
+                        <input type="text" id="setLocIntro" maxlength="200" placeholder="e.g. Visit us at our Iloilo City branch for professional dental care.">
+                    </label>
+                    <label class="set-field" for="setLocWeekday">Hours, Monday - Saturday
+                        <input type="text" id="setLocWeekday" maxlength="60" placeholder="e.g. 8:00 AM - 5:00 PM">
+                    </label>
+                    <label class="set-field" for="setLocSunday">Hours, Sunday
+                        <input type="text" id="setLocSunday" maxlength="80" placeholder="e.g. No walk-in, early appointments only">
+                    </label>
+                    <label class="set-field set-field--wide" for="setLocParking">Parking information
+                        <textarea id="setLocParking" rows="3" maxlength="400"></textarea>
+                    </label>
+                    <label class="set-field set-field--wide" for="setLocTransport">Public transportation <small class="set-hint">One item per line.</small>
+                        <textarea id="setLocTransport" rows="4"></textarea>
+                    </label>
+                    <label class="set-field set-field--wide" for="setLocLandmarks">Nearby landmarks <small class="set-hint">One landmark per line.</small>
+                        <textarea id="setLocLandmarks" rows="4"></textarea>
+                    </label>
+                    <label class="set-field set-field--wide" for="setLocDirections">&ldquo;Get Directions&rdquo; destination <small class="set-hint">What Google Maps searches for. Leave blank to use &ldquo;Capizonda Dental Clinic&rdquo;.</small>
+                        <input type="text" id="setLocDirections" maxlength="120" placeholder="e.g. Capizonda Dental Clinic, Molo, Iloilo City">
+                    </label>
+                    <label class="set-field set-field--wide" for="setLocMap">Map embed link <small class="set-hint">On Google Maps: Share &rarr; Embed a map, then paste only the address inside src="...". Leave blank to keep the current map.</small>
+                        <textarea id="setLocMap" rows="3" maxlength="1500" placeholder="https://www.google.com/maps/embed?pb=..."></textarea>
+                    </label>
+                    <div class="set-form__actions">
+                        <button type="submit" class="btn-action accept" id="setLocationSave">
+                            <span class="material-symbols-rounded" aria-hidden="true">save</span>Save changes
+                        </button>
+                    </div>
+                </form>
+                <p class="set-err" id="setLocationErr" role="alert" hidden></p>
+            </div>
+
             <div class="set-card" id="setMedicines">
                 <div class="set-card__head">
                     <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">medication</span></span>
