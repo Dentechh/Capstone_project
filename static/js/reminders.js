@@ -85,7 +85,7 @@
         var leftTxt = left === null || left === undefined ? '' : (left <= 1 ? ' \u2013 last day' : ' \u2013 ' + left + ' days left');
         switch (r.status) {
             case 'awaiting':
-                if (r.managed_by_patient) return { cls: 'wait', text: 'Awaiting patient response' + leftTxt, detail: 'If there is no reply, it is booked automatically.' };
+                if (r.managed_by_patient) return { cls: 'wait', text: 'Awaiting patient response' + leftTxt, detail: '' };
                 if (!r.has_account) return { cls: 'wait', text: 'Needs a call' + leftTxt, detail: 'If nobody books it, it is booked automatically.' };
                 return { cls: 'wait', text: 'Suggested in the patient\u2019s schedule', detail: 'You can also call the patient and book it here.' };
             case 'contacted':
@@ -240,7 +240,7 @@
             if (iconFn) b.appendChild(iconFn());
             b.addEventListener('click', fn); box.appendChild(b);
         }
-        if (isActive(r) && !r.managed_by_patient) {
+        if (isActive(r)) {   // the dentist keeps control, with or without a patient account
             if (r.status === 'awaiting') btn('Mark contacted', '', function () { return icon('phone'); }, function () { act('/admin/reminders/contacted', { id: r.id }, 'Marked as contacted.'); });
             btn('Book', 'accept', function () { return icon('event_available'); }, function () { openBook(r); });
             btn('Reschedule', '', function () { return icon('event_repeat'); }, function () { openReschedule(r); });
@@ -612,7 +612,7 @@ function load() {
     function openBook(r) {
         bookRow = r;
         $('remBookTitle').textContent = 'Book ' + r.procedure;
-        $('remBookSub').textContent = r.patient_name + ' \u00b7 due ' + fmt(r.appointment_date) + (r.dentist ? ' \u00b7 ' + r.dentist : '');
+        $('remBookSub').textContent = r.patient_name + ' \u00b7 due ' + fmt(r.appointment_date) + (r.dentist ? ' \u00b7 ' + r.dentist : '') + (r.has_account ? ' \u00b7 the patient will be notified' : '');
         var t = todayStr();
         var start = r.appointment_date >= t ? r.appointment_date : t;
         initPicker();
@@ -640,7 +640,7 @@ function load() {
         post('/admin/reminders/book', { id: bookRow.id, date: bookDate.value, time: bookTime.value }).then(function (d) {
             if (d && d.success) {
                 bookDlg.close();
-                toast('Follow-up booked for ' + fmt(d.chosen) + '.');
+                toast('Follow-up booked for ' + fmt(d.chosen) + '.' + (bookRow && bookRow.has_account ? ' The patient was notified.' : ''));
                 load();
             } else {
                 bookError((d && d.message) || 'Could not book this visit.');
@@ -655,7 +655,7 @@ function load() {
     function rsError(msg) { rsErr.textContent = msg || ''; rsErr.hidden = !msg; }
     function openReschedule(r) {
         rsRow = r; rsError(''); rsSave.disabled = false;
-        $('remRsSub').textContent = r.patient_name + ' \u00b7 ' + r.procedure + ' \u00b7 due ' + fmt(r.appointment_date);
+        $('remRsSub').textContent = r.patient_name + ' \u00b7 ' + r.procedure + ' \u00b7 due ' + fmt(r.appointment_date) + (r.has_account ? ' \u00b7 the patient will be notified' : '');
         var t = todayStr();
         var start = r.appointment_date >= t ? r.appointment_date : t;
         if (!rsFp && window.flatpickr) {
@@ -675,7 +675,7 @@ function load() {
         post('/admin/reminders/reschedule', { id: rsRow.id, date: rsDate.value }).then(function (d) {
             if (d && d.success) {
                 rsDlg.close();
-                toast('Follow-up moved to ' + fmt(d.date) + '.');
+                toast('Follow-up moved to ' + fmt(d.date) + '.' + (rsRow && rsRow.has_account ? ' The patient was notified.' : ''));
                 load();
             } else {
                 rsError((d && d.message) || 'Could not reschedule.');

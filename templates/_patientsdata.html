@@ -1,53 +1,118 @@
 <style>
-    /* Patients Data: same look as My Patients. Name column left-aligned,
-       # column as narrow as its number. */
-    #patientsDataTable thead th:nth-child(2),
-    #patientsDataTable tbody td[data-cell="name"] {
-        text-align: left;
-        padding-left: 8px;
+    /* Patients Data uses the same card design as Accepted Patients
+       (.patient-card-grid / .appt-card), so no table styling is needed. */
+    #patientsDataGrid.is-switching { opacity: .5; transition: opacity .15s ease; }
+    #patientsDataGrid .pd-empty { grid-column: 1 / -1; text-align: center; padding: 24px; color: #64748b; }
+
+    /* Patients Data cards: self-contained copy of the Accepted Patients card
+       look (name + sub line, divider, icon rows with right-aligned values,
+       full-width action button). Scoped to #patientsDataGrid so it cannot
+       affect any other screen. */
+    #patientsDataGrid .appt-card__head {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 10px; padding-bottom: 10px; margin-bottom: 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    #patientsDataGrid .p-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    #patientsDataGrid .appt-card__name {
+        font-size: 1.05rem; font-weight: 700; line-height: 1.25; color: #1f2937;
+        overflow-wrap: anywhere;
+    }
+    #patientsDataGrid .appt-card__service { font-size: 0.85rem; font-weight: 500; color: #64748b; }
+    #patientsDataGrid .appt-card__rows { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+    #patientsDataGrid .appt-card__row {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        font-size: 0.85rem;
+    }
+    #patientsDataGrid .appt-card__key {
+        display: inline-flex; align-items: center; gap: 8px; color: #64748b;
+        font-weight: 500; white-space: nowrap;
+    }
+    #patientsDataGrid .appt-card__key .material-symbols-rounded { font-size: 18px; color: #0d47a1; }
+    #patientsDataGrid .appt-card__val {
+        font-weight: 700; color: #1f2937; text-align: right; overflow-wrap: anywhere;
+    }
+    #patientsDataGrid .appt-card__actions { display: flex; }
+    #patientsDataGrid .pd-download-btn {
+        width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 10px 14px; border-radius: 10px; border: 1px solid #bfd3f2;
+        background: #ffffff; color: #0d47a1; font: inherit; font-size: 0.9rem; font-weight: 700;
+        cursor: pointer; box-shadow: none;
+        transition: background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    #patientsDataGrid .pd-download-btn .material-symbols-rounded { font-size: 20px; }
+    #patientsDataGrid .pd-download-btn:hover:not(:disabled) {
+        background: #eff6ff; border-color: #60a5fa; transform: translateY(-1px);
+    }
+    #patientsDataGrid .pd-download-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    body.dark-mode #patientsDataGrid .appt-card__name,
+    body.dark-mode #patientsDataGrid .appt-card__val { color: #e2e8f0; }
+    body.dark-mode #patientsDataGrid .appt-card__service,
+    body.dark-mode #patientsDataGrid .appt-card__key { color: #94a3b8; }
+    body.dark-mode #patientsDataGrid .appt-card__key .material-symbols-rounded { color: #93c5fd; }
+    body.dark-mode #patientsDataGrid .appt-card__head { border-bottom-color: rgba(148, 163, 184, 0.25); }
+    body.dark-mode #patientsDataGrid .pd-download-btn {
+        background: #1e293b; border-color: #334155; color: #93c5fd;
+    }
+    body.dark-mode #patientsDataGrid .pd-download-btn:hover:not(:disabled) {
+        background: #243247; border-color: #60a5fa;
     }
 
-    @media (min-width: 769px) {
-        #patientsDataTable {
-            table-layout: auto !important;
-        }
-
-        #patientsDataTable thead th:first-child,
-        #patientsDataTable tbody td[data-cell="num"] {
-            width: 1% !important;
-            min-width: 0 !important;
-            max-width: 60px !important;
-            padding-left: 14px !important;
-            padding-right: 6px !important;
-            text-align: left !important;
-            white-space: nowrap;
-        }
-
-        #patientsDataTable thead th:nth-child(2),
-        #patientsDataTable tbody td[data-cell="name"] {
-            padding-left: 6px !important;
-        }
+    /* Card surface: solid + border + shadow so the cards stand out from the
+       light-blue panel instead of blending into it. */
+    #patientsDataGrid { gap: 18px; }
+    #patientsDataGrid .patient-card {
+        position: relative;
+        background: #ffffff !important;
+        background-image: none !important;
+        border: 1px solid #c7d6ee !important;
+        border-left: 4px solid #2563eb !important;
+        border-radius: 16px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+        overflow: hidden;
+        transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
     }
-
-
-    /* ---- Row numbers: small, faded ("shadow") and followed by a period ----
-       Same look as the numbers on My Patients: clearly smaller than the names. */
-    #patientsDataTable tbody td[data-cell="num"] {
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: #94a3b8;
-        letter-spacing: 0.2px;
-        font-variant-numeric: tabular-nums;
-        opacity: 0.9;
+    #patientsDataGrid .patient-card::before,
+    #patientsDataGrid .patient-card::after { display: none !important; }
+    #patientsDataGrid .patient-card:hover {
+        transform: translateY(-3px);
+        border-color: #60a5fa !important;
+        border-left-color: #2563eb !important;
+        box-shadow: 0 12px 26px rgba(37, 99, 235, 0.18), 0 2px 6px rgba(15, 23, 42, 0.10) !important;
     }
-
-    #patientsDataTable tbody td[data-cell="num"]:not(:empty)::after {
-        content: ".";
+    #patientsDataGrid .appt-card__head { border-bottom-color: #dbe5f5; }
+    #patientsDataGrid .appt-card__rows .appt-card__row:not(:last-child) {
+        padding-bottom: 9px; border-bottom: 1px dashed #e2e8f0;
     }
-
-    body.dark-mode #patientsDataTable tbody td[data-cell="num"] {
-        color: #64748b;
+    #patientsDataGrid .pd-download-btn {
+        background: #eff6ff; border-color: #bfd3f2;
     }
+    #patientsDataGrid .pd-download-btn:hover:not(:disabled) {
+        background: #2563eb; border-color: #2563eb; color: #ffffff;
+    }
+    #patientsDataGrid .pd-download-btn:hover:not(:disabled) .material-symbols-rounded { color: #ffffff; }
+
+    body.dark-mode #patientsDataGrid .patient-card {
+        background: #1e293b !important;
+        border-color: #334155 !important;
+        border-left-color: #3b82f6 !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+    }
+    body.dark-mode #patientsDataGrid .appt-card__head { border-bottom-color: #334155; }
+    body.dark-mode #patientsDataGrid .appt-card__rows .appt-card__row:not(:last-child) { border-bottom-color: #334155; }
+    body.dark-mode #patientsDataGrid .pd-download-btn { background: #243247; border-color: #334155; }
+    body.dark-mode #patientsDataGrid .pd-download-btn:hover:not(:disabled) { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+
+    /* No white panel behind the cards (same as Accepted Patients). The page
+       bar gets its own pill so its text stays readable on the background. */
+    #patientsDataPagination {
+        width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto;
+        padding: 10px 18px; border-radius: 16px;
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    }
+    body.dark-mode #patientsDataPagination { background: rgba(15, 23, 42, 0.85); }
 
     /* ---- Patients Data: pagination design ---------------------------------
        Blue Prev / Next, white page numbers, glowing blue current page.
@@ -212,7 +277,6 @@
 </style>
 
 <div id="section-patientsdata" class="content-section">
-    <section class="content-panel">
         <div class="filter-bar">
             <div class="filter-search-wrap">
                 <span class="material-symbols-rounded filter-search-icon" aria-hidden="true">search</span>
@@ -235,28 +299,11 @@
                 </button>
             </div>
         </div>
-        <div class="appointment-table-wrap">
-            <table class="appointment-table" id="patientsDataTable">
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Name</th>
-                        <th>Age</th>
-                        <th>Birthday</th>
-                        <th>Sex</th>
-                        <th>Civil Status</th>
-                        <th>Mobile Number</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
-        </div>
+        <div class="patient-card-grid" id="patientsDataGrid"></div>
         <div class="mypatients-pagination" id="patientsDataPagination">
             <button type="button" id="patientsDataPrevBtn" class="btn-action filter-btn">Prev</button>
             <span id="patientsDataPageNumbers"></span>
             <button type="button" id="patientsDataNextBtn" class="btn-action filter-btn">Next</button>
             <span id="patientsDataPageInfo"></span>
         </div>
-    </section>
 </div>

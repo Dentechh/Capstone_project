@@ -3,7 +3,7 @@
    button that gives that one patient's record as a Word (.docx) file. */
 (function () {
     var state = window.patientsDataState = window.patientsDataState ||
-        { page: 1, pageSize: 30, total: 0, totalPages: 1, sort: 'name_asc', search: '' };
+        { page: 1, pageSize: 28, total: 0, totalPages: 1, sort: 'name_asc', search: '' };
     var requestId = 0;   // ignore a slow response that arrives after a newer one
 
     function esc(value) {
@@ -17,37 +17,47 @@
         return meta ? meta.getAttribute('content') : '';
     }
 
+    /* One card per patient, same markup/classes as the Accepted Patients
+       cards: head (name + sub line), icon rows, one action button. */
+    function row(icon, label, value) {
+        return '<div class="appt-card__row">' +
+            '<span class="appt-card__key">' +
+            '<span class="material-symbols-rounded" aria-hidden="true">' + icon + '</span>' +
+            esc(label) + '</span>' +
+            '<span class="appt-card__val">' + esc(value) + '</span>' +
+            '</div>';
+    }
+
     function buildRow(p) {
-        var tr = document.createElement('tr');
-        var age = (p.age === null || p.age === undefined) ? '-' : p.age;
+        var card = document.createElement('div');
         var name = p.display_name || p.full_name || '';
         var hasId = !!p.patient_id;
-        tr.innerHTML =
-            '<td data-cell="num"></td>' +
-            '<td data-cell="name">' + esc(name) + '</td>' +
-            '<td data-cell="age">' + esc(age) + '</td>' +
-            '<td data-cell="birthday">' + esc(p.birthday || '-') + '</td>' +
-            '<td data-cell="sex">' + esc(p.sex || '-') + '</td>' +
-            '<td data-cell="civil">' + esc(p.civil_status || '-') + '</td>' +
-            '<td data-cell="mobile">' + esc(p.contact_number || '-') + '</td>' +
-            '<td><div class="mp-actions">' +
+        var hasAge = !(p.age === null || p.age === undefined || p.age === '');
+        var sub = [hasAge ? p.age + ' yrs' : '', p.sex || ''].filter(Boolean).join(' \u00b7 ');
+
+        card.className = 'patient-card appt-card';
+        card.setAttribute('data-name', name);
+        card.innerHTML =
+            '<div class="appt-card__head">' +
+            '<div class="p-info">' +
+            '<strong class="appt-card__name">' + esc(name) + '</strong>' +
+            '<span class="appt-card__service">' + esc(sub || 'Patient') + '</span>' +
+            '</div></div>' +
+            '<div class="appt-card__rows">' +
+            row('cake', 'Birthday', p.birthday || '-') +
+            row('diversity_1', 'Civil status', p.civil_status || '-') +
+            row('call', 'Mobile number', p.contact_number || '-') +
+            '</div>' +
+            '<div class="appt-card__actions">' +
             '<button type="button" class="btn-action accept pd-download-btn"' +
             ' data-patient-id="' + esc(p.patient_id || '') + '"' +
             ' title="' + (hasId ? 'Download patient data (Word)' : 'No patient record linked yet') + '"' +
             ' aria-label="Download patient data as a Word document"' +
             (hasId ? '' : ' disabled') + '>' +
             '<span class="material-symbols-rounded" aria-hidden="true">download</span>' +
-            '</button></div></td>';
-        return tr;
-    }
-
-    function renumber() {
-        var tbody = document.querySelector('#patientsDataTable tbody');
-        if (!tbody) return;
-        Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (tr, i) {
-            var cell = tr.querySelector('td[data-cell="num"]');
-            if (cell) cell.textContent = (state.page - 1) * state.pageSize + i + 1;
-        });
+            '<span>Download</span>' +
+            '</button></div>';
+        return card;
     }
 
     function renderPagination() {
@@ -124,7 +134,7 @@
     }
 
     function loadPatientsDataPage(page) {
-        var tbody = document.querySelector('#patientsDataTable tbody');
+        var tbody = document.getElementById('patientsDataGrid');
         if (!tbody) return;
         if (page) state.page = parseInt(page, 10) || state.page;
         if (state.page < 1) state.page = 1;
@@ -145,11 +155,13 @@
                 }
                 tbody.innerHTML = '';
                 (result.rows || []).forEach(function (p) { tbody.appendChild(buildRow(p)); });
+                if (!(result.rows || []).length) {
+                    tbody.innerHTML = '<div class="pd-empty">No patients found.</div>';
+                }
                 state.page = result.page || state.page;
                 state.pageSize = result.page_size || state.pageSize;
                 state.total = (typeof result.total === 'number') ? result.total : state.total;
                 state.totalPages = Math.max(1, result.total_pages || state.totalPages);
-                renumber();
                 renderPagination();
                 updateSortButtons();
                 requestAnimationFrame(function () { tbody.classList.remove('is-switching'); });

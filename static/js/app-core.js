@@ -286,6 +286,8 @@ function showSection(sectionId) {
             var tdSection = document.getElementById('td-treatment-section');
             if (tdSection) tdSection.style.display = 'block';
 
+            if (typeof loadTreatmentPlan === 'function') loadTreatmentPlan(uid, Patient_unq_id);
+
             // ✅ FIX: always use Patient_unq_id, NOT uid
             loadTreatmentNotes(Patient_unq_id);
             loadOpenPlans(Patient_unq_id, uid);
@@ -417,6 +419,7 @@ function showSection(sectionId) {
             // Hide the treatment records panel until a patient is opened
             var tdSection = document.getElementById('td-treatment-section');
             if (tdSection) tdSection.style.display = 'none';
+            if (typeof resetTreatmentPlan === 'function') resetTreatmentPlan();
 
             // No patient is currently selected
             window.currentPatientId = null;
@@ -1438,7 +1441,7 @@ function showSection(sectionId) {
         // dropdown. The text input stays (hidden) and keeps the value, so
         // everything that reads .td-tooth works unchanged.
         function tdIsArchProc(p) {
-            return ['Orthodontic Braces'].indexOf(p) !== -1;
+            return ['Orthodontic Braces', 'Dentures (Pustiso)'].indexOf(p) !== -1;
         }
 
         function tdApplyToothMode(tr) {

@@ -33,6 +33,142 @@
                     padding-left: 6px !important;
                 }
             }
+
+            /* ================= My Patients: table polish =================
+               Styling only (no markup / JS changes). Everything is scoped to
+               #myPatientsTable / #myPatientsPagination; the phone layout
+               (<= 768px) is left to the existing rules. */
+            .appointment-table-wrap:has(#myPatientsTable) {
+                border-radius: 16px;
+                border: 1px solid #dbe5f5;
+                box-shadow: none;
+                overflow: hidden;
+                background: #ffffff;
+            }
+
+            #myPatientsTable thead th {
+                background: linear-gradient(180deg, #eaf1fc 0%, #dde8f8 100%) !important;
+                color: #1e3a8a !important;
+                font-size: 0.74rem;
+                font-weight: 800;
+                letter-spacing: 0.9px;
+                text-transform: uppercase;
+                border-bottom: 2px solid #c3d5f1 !important;
+                padding-top: 14px;
+                padding-bottom: 14px;
+            }
+
+            #myPatientsTable tbody td[data-cell="num"] {
+                font-size: 0.8rem;
+                font-weight: 600;
+                color: #94a3b8;
+                font-variant-numeric: tabular-nums;
+            }
+            #myPatientsTable tbody td[data-cell="num"]:not(:empty)::after { content: "."; }
+
+            #myPatientsTable tbody td[data-cell="name"] {
+                font-weight: 700;
+                color: #0f2a5c;
+            }
+            #myPatientsTable tbody td[data-cell="age"],
+            #myPatientsTable tbody td[data-cell="mobile"] {
+                font-variant-numeric: tabular-nums;
+            }
+
+            @media (min-width: 769px) {
+                #myPatientsTable tbody tr {
+                    transition: background-color .15s ease, box-shadow .15s ease;
+                }
+                #myPatientsTable tbody tr:nth-child(even) {
+                    background-color: rgba(37, 99, 235, 0.035);
+                }
+                #myPatientsTable tbody tr:hover {
+                    background-color: rgba(37, 99, 235, 0.09) !important;
+                }
+                #myPatientsTable tbody tr:hover td:first-child {
+                    box-shadow: inset 4px 0 0 #2563eb;
+                }
+                #myPatientsTable tbody td {
+                    border-bottom: 1px solid #e8eef8;
+                }
+            }
+
+            /* action buttons: same colours, rounder, with depth + lift */
+            #myPatientsTable .mp-actions { display: inline-flex; gap: 8px; justify-content: center; }
+            #myPatientsTable .mp-actions .btn-action {
+                border-radius: 10px;
+                box-shadow: 0 3px 8px rgba(15, 23, 42, 0.18);
+                transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+            }
+            #myPatientsTable .mp-actions .btn-action:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 8px 16px rgba(15, 23, 42, 0.28);
+                filter: brightness(1.08);
+            }
+            #myPatientsTable .mp-actions .btn-action:active {
+                transform: translateY(0);
+                box-shadow: 0 2px 4px rgba(15, 23, 42, 0.2);
+            }
+
+            /* pagination: same design as Patients Data (blue Prev/Next, white
+               page numbers, glowing current page) */
+            #myPatientsPagination { gap: 10px !important; padding: 6px 0; }
+            #myPatientsPageNumbers { gap: 8px !important; align-items: center; }
+            #myPatientsPageNumbers > span { color: #94a3b8; font-weight: 700; padding: 0 4px; }
+            #myPatientsPagination .filter-btn {
+                min-width: 42px; height: 42px; padding: 0 14px; border-radius: 12px;
+                border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b;
+                font-family: inherit; font-size: 0.92rem; font-weight: 600; line-height: 1;
+                cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+                transition: background .18s ease, border-color .18s ease, color .18s ease,
+                            transform .18s ease, box-shadow .18s ease;
+            }
+            #myPatientsPagination .filter-btn:hover:not(:disabled) {
+                background: #eff6ff; border-color: #60a5fa; color: #1d4ed8;
+                transform: translateY(-2px); box-shadow: 0 6px 14px rgba(37, 99, 235, 0.16);
+            }
+            #myPatientsPageNumbers .filter-btn:disabled {
+                background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+                border-color: #2563eb; color: #ffffff; font-weight: 700; opacity: 1;
+                cursor: default; transform: none; box-shadow: 0 6px 16px rgba(37, 99, 235, 0.45);
+            }
+            #myPatientsPagination #myPatientsPrevBtn,
+            #myPatientsPagination #myPatientsNextBtn {
+                padding: 0 22px; background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+                border-color: #2563eb; color: #ffffff; font-weight: 700;
+                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+            }
+            #myPatientsPagination #myPatientsPrevBtn:hover:not(:disabled),
+            #myPatientsPagination #myPatientsNextBtn:hover:not(:disabled) {
+                background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+                border-color: #1d4ed8; color: #ffffff;
+                box-shadow: 0 8px 18px rgba(37, 99, 235, 0.4);
+            }
+            #myPatientsPageInfo { font-size: 0.9rem; font-weight: 500; color: #64748b; white-space: nowrap; }
+
+            /* dark mode */
+            body.dark-mode .appointment-table-wrap:has(#myPatientsTable) {
+                background: #0f172a; border-color: #334155; box-shadow: none;
+            }
+            body.dark-mode #myPatientsTable thead th {
+                background: linear-gradient(180deg, #1e293b 0%, #172033 100%) !important;
+                color: #93c5fd !important; border-bottom-color: #334155 !important;
+            }
+            body.dark-mode #myPatientsTable tbody td { border-bottom-color: #243247; }
+            body.dark-mode #myPatientsTable tbody td[data-cell="name"] { color: #e2e8f0; }
+            body.dark-mode #myPatientsTable tbody td[data-cell="num"] { color: #64748b; }
+            body.dark-mode #myPatientsTable tbody tr:nth-child(even) { background-color: rgba(148, 163, 184, 0.05); }
+            body.dark-mode #myPatientsTable tbody tr:hover { background-color: rgba(59, 130, 246, 0.16) !important; }
+            body.dark-mode #myPatientsPagination .filter-btn {
+                background: #1e293b; border-color: #334155; color: #e2e8f0; box-shadow: none;
+            }
+            body.dark-mode #myPatientsPageNumbers .filter-btn:disabled,
+            body.dark-mode #myPatientsPagination #myPatientsPrevBtn,
+            body.dark-mode #myPatientsPagination #myPatientsNextBtn {
+                background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+                border-color: #3b82f6; color: #ffffff;
+            }
+            body.dark-mode #myPatientsPageInfo { color: #94a3b8; }
         </style>
 
         <div id="section-mypatients" class="content-section">
@@ -97,6 +233,12 @@
                                         title="Treatment information" aria-label="Treatment information"
                                         onclick="openCheckInfoModal('{{ appointment.patient_id }}', this.closest('tr').querySelector('td[data-cell=&quot;name&quot;]').textContent.trim())">
                                         <span class="material-symbols-rounded" aria-hidden="true">info</span>
+                                    </button>
+
+                                    <button type="button" class="btn-action accept mp-plan-btn"
+                                        title="Dental / treatment plan" aria-label="Dental / treatment plan"
+                                        onclick="openTreatmentPlanModal('{{ appointment.uid }}', this.closest('tr').querySelector('td[data-cell=&quot;name&quot;]').textContent.trim(), '{{ appointment.patient_id }}')">
+                                        <span class="material-symbols-rounded" aria-hidden="true">edit_note</span>
                                     </button>
 
                                     <button type="button" class="btn-action edit-patient-btn" title="Edit patient"

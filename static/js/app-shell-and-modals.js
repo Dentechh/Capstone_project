@@ -428,6 +428,11 @@ async function saveDentalRecord(uid) {
                             row.querySelector(".td-medicine")?.value || ""
                         );
 
+                        formData.append(
+                            "notes[]",
+                            row.querySelector(".td-notes")?.value || ""
+                        );
+
                         // Status is worked out by the server now; the field is
                         // still sent so the row-count logic there is unchanged.
                         formData.append("status[]", "");
@@ -460,6 +465,14 @@ async function saveDentalRecord(uid) {
                 // =====================================================
                 // SEND TO FLASK
                 // =====================================================
+
+                // Dental / Treatment Plan card: saved by this same button
+                if (typeof window.treatmentPlanFormFields === "function") {
+                    const planFields = window.treatmentPlanFormFields();
+                    Object.keys(planFields).forEach(function (k) {
+                        formData.append(k, planFields[k]);
+                    });
+                }
 
                 const response = await fetch(
                     "/save_dental_record",

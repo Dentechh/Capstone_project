@@ -1,0 +1,52 @@
+/* Dental / Treatment Plan notebook: Patient Dashboard card + My Patients viewer */
+.tp-card{margin:22px 0;background:#fff;border-radius:18px;padding:20px 22px 22px;box-shadow:0 6px 24px rgba(13,71,161,.08);}
+.tp-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;}
+.tp-head__icon{font-size:26px;color:#0d47a1;background:rgba(13,71,161,.08);border-radius:10px;padding:6px;}
+.tp-head__title{margin:0;font-size:18px;font-weight:700;color:#0d47a1;}
+.tp-head__sub{margin:2px 0 0;font-size:13px;color:#64748b;}
+.tp-composer{border:1px solid #dbe4f3;border-radius:14px;padding:12px;background:#f8fafd;}
+.tp-composer.is-editing{border-color:#0d47a1;box-shadow:0 0 0 3px rgba(13,71,161,.12);}
+.tp-text{width:100%;min-height:130px;resize:vertical;border:1px solid #cfd8e6;border-radius:10px;padding:12px 14px;font:inherit;font-size:14px;line-height:1.6;color:#1f2937;background:#fff;box-sizing:border-box;}
+.tp-text:focus,.tp-date:focus{outline:2px solid rgba(13,71,161,.35);outline-offset:1px;}
+.tp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:10px;}
+.tp-date{border:1px solid #cfd8e6;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:#fff;color:#1f2937;}
+.tp-check{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#475467;cursor:pointer;}
+.tp-spacer{flex:1;}
+.tp-btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:9px 16px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:#0d47a1;color:#fff;}
+.tp-btn[hidden]{display:none;}
+.tp-btn:disabled{opacity:.6;cursor:default;}
+.tp-btn--ghost{background:transparent;color:#475467;border:1px solid #cfd8e6;}
+.tp-btn .material-symbols-rounded{font-size:18px;}
+.tp-count{font-size:12px;color:#94a3b8;}
+.tp-list{display:flex;flex-direction:column;gap:10px;margin-top:16px;}
+.tp-empty{text-align:center;color:#94a3b8;font-size:13.5px;padding:22px 8px;}
+.tp-entry{border:1px solid #e2e8f0;border-left:4px solid #0d47a1;border-radius:12px;padding:12px 14px;background:#fff;}
+.tp-entry__top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px;}
+.tp-entry__date{font-weight:700;font-size:13.5px;color:#0d47a1;}
+.tp-entry__by{font-size:12px;color:#64748b;}
+.tp-badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(22,163,74,.14);color:#15803d;}
+.tp-badge--private{background:rgba(100,116,139,.14);color:#475467;}
+.tp-entry__text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6;color:#1f2937;margin:0;}
+.tp-entry__tools{display:flex;gap:6px;margin-left:auto;}
+.tp-icon{border:0;background:transparent;border-radius:8px;padding:4px;cursor:pointer;color:#64748b;display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12px;}
+.tp-icon:hover{background:rgba(13,71,161,.08);color:#0d47a1;}
+.tp-icon--danger:hover{background:rgba(229,57,53,.1);color:#c62828;}
+.tp-icon.is-armed{background:#c62828;color:#fff;}
+.tp-icon .material-symbols-rounded{font-size:19px;}
+.tp-note{font-size:12.5px;color:#b45309;background:rgba(245,158,11,.12);border-radius:8px;padding:8px 12px;margin-top:10px;}
+/* viewer modal (My Patients) */
+.tp-overlay{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px;}
+.tp-overlay.is-open{display:flex;}
+.tp-dialog{background:#fff;border-radius:18px;width:min(720px,100%);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.tp-dialog__head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid #e2e8f0;}
+.tp-dialog__head h3{margin:0;font-size:17px;color:#0d47a1;}
+.tp-dialog__head p{margin:2px 0 0;font-size:12.5px;color:#64748b;}
+.tp-dialog__body{padding:16px 20px 20px;overflow:auto;}
+body.dark-mode .tp-card,body.dark-mode .tp-dialog{background:#1e293b;}
+body.dark-mode .tp-composer{background:#172033;border-color:#334155;}
+body.dark-mode .tp-text,body.dark-mode .tp-date,body.dark-mode .tp-entry{background:#0f172a;border-color:#334155;color:#e2e8f0;}
+body.dark-mode .tp-entry__text,body.dark-mode .tp-check{color:#e2e8f0;}
+body.dark-mode .tp-head__title,body.dark-mode .tp-dialog__head h3,body.dark-mode .tp-entry__date{color:#90caf9;}
+
+.tp-text--tall{min-height:220px;}
+.tp-text:disabled{opacity:.7;}

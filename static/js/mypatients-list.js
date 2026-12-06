@@ -18,6 +18,8 @@ function buildMyPatientRow(p) {
             <div class="mp-actions">
                 <button type="button" class="btn-action accept mp-info-btn" title="Treatment information" aria-label="Treatment information"
                                         onclick="openCheckInfoModal('${p.patient_id}', this.closest('tr').querySelector('td[data-cell=\\'name\\']').textContent.trim())"><span class="material-symbols-rounded" aria-hidden="true">info</span></button>
+                <button type="button" class="btn-action accept mp-plan-btn" title="Dental / treatment plan" aria-label="Dental / treatment plan"
+                                        onclick="openTreatmentPlanModal('${p.uid}', this.closest('tr').querySelector('td[data-cell=\\'name\\']').textContent.trim(), '${p.patient_id}')"><span class="material-symbols-rounded" aria-hidden="true">edit_note</span></button>
                 <button type="button" class="btn-action edit-patient-btn" title="Edit patient" aria-label="Edit patient"
                     data-uid="${p.uid}" data-patient-id="${p.patient_id}"
                     data-firstname="${p.first_name}" data-middlename="${p.middle_name}"

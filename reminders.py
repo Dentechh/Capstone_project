@@ -367,6 +367,8 @@ class RemindersMixin:
                     managed = True
                     pst = prop.get("status", "")
                     status = {"auto_confirmed": "auto_booked"}.get(pst, pst) or status
+                    if pst == "awaiting" and d.get("status") == "contacted":
+                        status = "contacted"        # the dentist already reached out
                     chosen = prop.get("chosen_appointment_date", chosen)
                     reason = prop.get("reason", reason)
                     responded = prop.get("responded_at", responded)
@@ -457,8 +459,53 @@ class RemindersMixin:
             return jsonify({"success": False, "message": "Something went wrong."}), 500
 
     # ---------------------------------------------------------------- actions
+    def _reminder_managed_prop(self, d):
+        """(ref, data) of the braces proposal that belongs to this reminder (patient
+        WITH a login, Orthodontic Braces, same due date), else (None, None)."""
+        if not (d.get("has_account") and d.get("procedure") == self.BRACES_PROCEDURE):
+            return None, None
+        try:
+            pref = self._braces_proposal_ref(d.get("uid"))
+            snap = pref.get()
+            pdata = (snap.to_dict() or {}) if snap.exists else {}
+            if pdata and pdata.get("appointment_date") == d.get("appointment_date"):
+                return pref, pdata
+        except Exception as e:
+            print("REMINDER PROPOSAL LOOKUP ERROR:", e)
+        return None, None
+
+    def _reminder_close_suggestion(self, d, proposal_status, chosen=""):
+        """The dentist dealt with this follow-up, so the patient's own suggestion
+        card (and the braces proposal / auto-book clock behind it) must go away.
+        Never raises."""
+        try:
+            uid = str(d.get("uid") or "")
+            if not uid or self._is_walkin_uid(uid):
+                return
+            nv_ref = self._braces_next_visit_ref(uid)
+            nv = nv_ref.get()
+            if nv.exists:
+                nvd = nv.to_dict() or {}
+                if (nvd.get("Service") == d.get("procedure")
+                        and str(nvd.get("appointment_date", ""))[:10] == str(d.get("appointment_date", ""))[:10]):
+                    nv_ref.delete()
+            pref, pdata = self._reminder_managed_prop(d)
+            if pref is not None:
+                upd = {
+                    "status": proposal_status,
+                    "responded_at": datetime.now(UTC).isoformat(),
+                    "admin_seen": True,
+                    "auto_confirm_at": firestore.DELETE_FIELD,
+                }
+                if chosen:
+                    upd["chosen_appointment_date"] = chosen
+                pref.set(upd, merge=True)
+        except Exception as e:
+            print("REMINDER CLOSE SUGGESTION ERROR:", e)
+
     def _reminder_load_active(self, rid):
-        """(ref, data, error_response). Only unanswered, admin-actionable reminders."""
+        """(ref, data, error_response). Only unanswered reminders. The dentist can act
+        on every one of them, with or without a patient account."""
         rid = bleach.clean(str(rid or "")).strip()
         if not rid:
             return None, None, (jsonify({"success": False, "message": "No reminder specified"}), 400)
@@ -469,10 +516,13 @@ class RemindersMixin:
         d = snap.to_dict() or {}
         if d.get("status") not in self.REMINDER_ACTIVE:
             return None, None, (jsonify({"success": False, "message": "This reminder was already handled."}), 409)
-        if d.get("has_account") and d.get("procedure") == self.BRACES_PROCEDURE:
+        # The patient may have answered from their own account in the meantime:
+        # then it is waiting in Appointments and must not be booked a second time.
+        _pref, pdata = self._reminder_managed_prop(d)
+        if pdata and pdata.get("status") not in (None, "", "awaiting"):
             return None, None, (jsonify({
                 "success": False,
-                "message": "The patient answers this braces follow-up from their own account."
+                "message": "The patient already answered this follow-up. Check Appointments."
             }), 409)
         return ref, d, None
 
@@ -531,6 +581,7 @@ class RemindersMixin:
                 "updated_at": datetime.now(UTC).isoformat(),
                 "auto_confirm_at": firestore.DELETE_FIELD,
             })
+            self._reminder_close_suggestion(d, "cancelled")
             return jsonify({"success": True})
         except Exception as e:
             print("ADMIN REMINDERS CANCEL ERROR:", e)
@@ -618,6 +669,20 @@ class RemindersMixin:
                 upd["auto_confirm_at"] = deadline       # walk-ins: auto-book clock restarts
             ref.update(upd)
 
+            # Braces proposal of a patient with a login: same new date and a
+            # fresh answer window, so the patient's card and the auto-book
+            # clock follow what the dentist just set.
+            pref, _pdata = self._reminder_managed_prop(d)
+            if pref is not None:
+                try:
+                    pref.update({
+                        "appointment_date": day_str,
+                        "auto_confirm_at": deadline,
+                        "admin_seen": True,
+                    })
+                except Exception as e:
+                    print("REMINDER RESCHEDULE PROPOSAL ERROR:", e)
+
             # Keep the date the patient sees in their own schedule in step.
             try:
                 uid = str(d.get("uid", ""))
@@ -629,9 +694,21 @@ class RemindersMixin:
                         nvd = nv.to_dict() or {}
                         raw = str(nvd.get("appointment_date", ""))
                         if raw[:10] == old_date[:10] and nvd.get("Service") == d.get("procedure"):
-                            nv_ref.update({"appointment_date": day_str + raw[10:]})
+                            nv_upd = {"appointment_date": day_str + raw[10:]}
+                            if nvd.get("type") == "braces_followup":
+                                nv_upd["expires_at"] = deadline
+                            nv_ref.update(nv_upd)
             except Exception as e:
                 print("REMINDER RESCHEDULE NEXT VISIT ERROR:", e)
+
+            # Tell the patient (bell on their side) what the dentist changed.
+            if d.get("has_account") and not self._is_walkin_uid(d.get("uid")):
+                self._record_schedule_notification(
+                    str(d.get("uid")), "rescheduled", main_collection=self.Customer_Account,
+                    service=d.get("procedure", ""), appointment_date=day_str,
+                    previous_appointment_date=old_date,
+                    dentist_name=d.get("DentistName", ""),
+                )
 
             return jsonify({"success": True, "date": day_str})
         except Exception as e:
@@ -888,6 +965,15 @@ class RemindersMixin:
             account_ref.update({"has_history": True, "last_approved_at": now_iso})
         except Exception as e:
             print("REMINDER BOOKING ACCOUNT UPDATE ERROR:", e)
+        if not auto and rem.get("has_account"):
+            # The dentist booked it: clear the patient's own suggestion / braces
+            # proposal and tell the patient in their notification bell.
+            self._reminder_close_suggestion(rem, "booked", chosen)
+            self._record_schedule_notification(
+                uid, "accepted", main_collection=self.Customer_Account,
+                service=rem.get("procedure", ""), appointment_date=chosen,
+                dentist_name=dentist,
+            )
         try:
             email = (data.get("email") or "").strip()
             if email:

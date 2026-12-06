@@ -609,7 +609,13 @@ let currentCheckInfoPatientId = "";
                     const paidCell = followUp
                         ? (parseFloat(item.paid_on_plan) > 0 ? ciMoney(item.paid_on_plan) + ' <span class="ci-muted">to plan</span>' : "-")
                         : ciMoney(item.paid);
-                    const balanceCell = followUp ? "-" : ciMoney(item.balance);
+                    // A follow-up has no balance of its own; show its plan's running balance.
+                    const planRow = followUp ? window.currentProcedures.find(function (x) {
+                        return !ciIsFollowUp(x) && ciPlanRef(x) === item.plan_ref;
+                    }) : null;
+                    const balanceCell = followUp
+                        ? (planRow ? ciMoney(planRow.balance) + ' <span class="ci-muted">plan balance</span>' : "-")
+                        : ciMoney(item.balance);
                     const statusCell = followUp ? '<span class="ci-badge ci-badge--follow">Follow-up</span>' : statusBadge(item.status);
                     const canPay = !followUp && (parseFloat(item.balance) || 0) > 0;
                     const payBtn = canPay

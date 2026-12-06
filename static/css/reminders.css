@@ -248,3 +248,26 @@ body.dark-mode .rem-view.is-active{background:linear-gradient(135deg,#64b5f6,#38
 .rem-req-table .rem-req__actions{display:flex;flex-wrap:wrap;gap:8px;}
 .rem-req-wrap .rem-empty{margin:0;padding:22px 12px;text-align:center;}
 body.dark-mode .rem-req-wrap{background:#0b1220;border-color:#1f3b38;}
+
+/* ===== Fit the whole table in the panel (no sideways sliding) ===== */
+#remTable{table-layout:fixed;width:100%;min-width:0;}
+#remTable th,#remTable td{padding:12px 8px;}
+#remTable th:nth-child(1),#remTable td:nth-child(1){width:17%;padding-left:40px;}
+#remTable th:nth-child(2),#remTable td:nth-child(2){width:15%;}
+#remTable th:nth-child(3),#remTable td:nth-child(3){width:11%;white-space:normal;}
+#remTable th:nth-child(4),#remTable td:nth-child(4){width:19%;}
+#remTable th:nth-child(5),#remTable td:nth-child(5){width:22%;}
+#remTable th:nth-child(6),#remTable td:nth-child(6){width:16%;text-align:center;padding-left:8px;padding-right:8px;}
+.rem-mail__txt{max-width:130px;}
+
+/* Action buttons: compact icon squares, all four visible in one row */
+.rem-actions{flex-wrap:wrap;justify-content:center;gap:6px;}
+#section-reminders .rem-actions .btn-action{
+    width:34px;height:34px;min-width:34px;padding:0;border-radius:9px;gap:0;
+}
+#section-reminders .rem-actions .btn-action .material-symbols-rounded{font-size:19px;}
+
+/* Only on small screens does the table scroll sideways */
+@media (max-width:1100px){
+    #remTable{min-width:960px;}
+}

@@ -391,6 +391,24 @@
             </form>
         </dialog>
 
+        <!-- Treatment plan: the dentist's notes marked "visible to patient", opened from a button. -->
+        <section class="pt-section pt-plan" id="ptPlan" aria-label="Treatment plan">
+            <style>
+                .pt-plan-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:12px 20px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:#0d47a1;color:#fff;}
+                .pt-plan-btn:hover{filter:brightness(1.08);}
+                .pt-plan-entry{border:1px solid #e2e8f0;border-left:4px solid #0d47a1;border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff;}
+                .pt-plan-entry__top{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:6px;font-size:13px;}
+                .pt-plan-entry__date{font-weight:700;color:#0d47a1;}
+                .pt-plan-entry__by{color:#64748b;font-size:12px;}
+                .pt-plan-entry__text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;line-height:1.6;font-size:14px;color:#1f2937;}
+                .pt-plan-empty{text-align:center;color:#94a3b8;padding:18px 6px;}
+            </style>
+            <button type="button" class="pt-plan-btn" onclick="openPlanModal()">
+                <span class="material-symbols-rounded" aria-hidden="true">edit_note</span>
+                View my treatment plan
+            </button>
+        </section>
+
         <!-- Dental Records: same layout as the admin treatment record, read-only, 5 per page. -->
         <section class="pt-section pt-records" id="ptRecords" aria-label="Dental records">
             <details class="pt-disclosure">
@@ -2548,6 +2566,54 @@
         </div>
     </div>
     </div>
+
+    <div id="ptPlanModal" class="modal">
+        <div class="modal-content" style="max-width: 640px;">
+            <div class="modal-header">
+                <h2>My Treatment Plan</h2>
+                <button class="close" onclick="closePlanModal()" aria-label="Close">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body" id="ptPlanBody"></div>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var modal = document.getElementById('ptPlanModal');
+        var body = document.getElementById('ptPlanBody');
+        function msg(t) { body.textContent = ''; var p = document.createElement('p'); p.className = 'pt-plan-empty'; p.textContent = t; body.appendChild(p); }
+        function pretty(iso) {
+            var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+            return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : (iso || '');
+        }
+        window.openPlanModal = function () {
+            modal.style.display = 'flex'; msg('Loading...');
+            fetch('/get_my_treatment_plan', { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d || !d.success) { msg((d && d.message) || 'Could not load your treatment plan.'); return; }
+                    if (!d.plan || !d.plan.text) { msg('Your dentist has not shared a treatment plan yet.'); return; }
+                    body.textContent = '';
+                    var box = document.createElement('article'); box.className = 'pt-plan-entry';
+                    if (d.plan.dentist) {
+                        var top = document.createElement('div'); top.className = 'pt-plan-entry__top';
+                        var by = document.createElement('span'); by.className = 'pt-plan-entry__by'; by.textContent = d.plan.dentist; top.appendChild(by);
+                        box.appendChild(top);
+                    }
+                    var tx = document.createElement('p'); tx.className = 'pt-plan-entry__text'; tx.textContent = d.plan.text;
+                    box.appendChild(tx); body.appendChild(box);
+                })
+                .catch(function () { msg('Could not load your treatment plan.'); });
+        };
+        window.closePlanModal = function () { modal.style.display = 'none'; };
+        modal.addEventListener('click', function (e) { if (e.target === modal) closePlanModal(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePlanModal(); });
+    })();
+    </script>
 
     <div id="chartViewModal" class="modal">
         <div class="modal-content" style="max-width: 800px;">

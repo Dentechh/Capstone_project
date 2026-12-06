@@ -2614,7 +2614,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         source_ref = self.db.collection(self.Customer_Account).document(source_uid)
         target_ref = self.db.collection(self.Customer_Account).document(target_uid)
 
-        for sub_name in (self.Appointment_cliets, "Approve", "Done_procedure"):
+        for sub_name in (self.Appointment_cliets, "Approve", "Done_procedure", self.TREATMENT_PLAN_SUB):
             docs = list(source_ref.collection(sub_name).stream())
             for doc in docs:
                 data = doc.to_dict()
@@ -2964,6 +2964,7 @@ setTimeout(go,3000);})();
         "/admin/reminders/cancel": ("appointments", "Cancelled a follow-up reminder"),
         "/admin/reminders/contact_number": ("patients", "Added a patient contact number"),
         "/admin/update_treatment_record": ("billing", "Edited a treatment record"),
+        "/admin/save_treatment_plan": ("patients", "Saved a treatment plan"),
         "/admin/delete_treatment_record": ("billing", "Deleted a treatment record"),
         "/admin/record_payment": ("billing", "Recorded a payment"),
         "/admin/mark_plan_paid": ("billing", "Marked a plan as paid"),
@@ -2986,6 +2987,7 @@ setTimeout(go,3000);})();
         "/admin/merge_patients", "/save_dental_record", "/admin/assign_dentist",
         "/approve", "/admin/create_appointment", "/admin/reschedule_appointment",
         "/admin/update_treatment_record", "/admin/delete_treatment_record",
+        "/admin/save_treatment_plan",
         "/admin/record_payment", "/admin/mark_plan_paid",
         "/admin/patient_docx",
     }
@@ -8363,7 +8365,8 @@ setTimeout(go,3000);})();
                 for sub_name in (
                     self.Appointment_cliets,
                     "Approve",
-                    "Done_procedure"
+                    "Done_procedure",
+                    self.TREATMENT_PLAN_SUB
                 ):
                     for sub_doc in account_ref.collection(sub_name).stream():
                         sub_doc.reference.delete()
@@ -10097,6 +10100,126 @@ backup. Groups marked "check" may be separate treatments that just share a price
             "balance": self.safe_float(row.get("balance", 0)),
         }
 
+    # ------------------------------------------------------------------
+    # Dental / Treatment Plan (one notebook per patient)
+    # Stored on the patient's ACCOUNT as Customer_Account/<uid>/
+    # Treatment_Plan_Notes/plan, next to their appointments and treatment
+    # records. Walk-in patients have a placeholder "walkin_*" account, so it
+    # saves for them too; when they sign up, merge_patient_accounts() moves it
+    # to their real account. It is written by the dashboard's "Submit
+    # Information" (inside save_dental_record) and by the My Patients dialog.
+    # ------------------------------------------------------------------
+    TREATMENT_PLAN_SUB = "Treatment_Plan_Notes"
+    TREATMENT_PLAN_DOC = "plan"
+    TREATMENT_PLAN_MAX = 20000
+
+    def _tpn_account_ref(self, uid, patient_id=""):
+        """Account document ref, or None if there is no such account. Tries the
+        uid first; if that is not an account, falls back to the account linked
+        to the patient record (the uid some screens pass is not always the
+        account id)."""
+        uid = str(uid or "").strip().lstrip("#")
+        if uid:
+            ref = self.db.collection(self.Customer_Account).document(uid)
+            if ref.get().exists:
+                return ref
+        linked = self._plan_account_uid(patient_id) or self._plan_account_uid(uid)
+        if linked:
+            ref = self.db.collection(self.Customer_Account).document(linked)
+            if ref.get().exists:
+                return ref
+        return None
+
+    def _tpn_plan_ref(self, account_ref):
+        return account_ref.collection(self.TREATMENT_PLAN_SUB).document(self.TREATMENT_PLAN_DOC)
+
+    def _tpn_public(self, snap, for_patient=False):
+        d = (snap.to_dict() or {}) if snap is not None and snap.exists else {}
+        updated = d.get("updated_at")
+        out = {
+            "text": d.get("text", ""),
+            "dentist": d.get("dentist", ""),
+            "updated_at": updated.isoformat() if hasattr(updated, "isoformat") else "",
+        }
+        if not for_patient:
+            out["visible_to_patient"] = bool(d.get("visible_to_patient"))
+        return out
+
+    def _tpn_write(self, account_ref, text, visible, dentist=""):
+        """Create / update / clear the plan. Empty text removes it. Returns
+        an error message, or "" on success. Skips the write when nothing changed."""
+        text = str(text or "").replace("\r\n", "\n").strip()
+        if len(text) > self.TREATMENT_PLAN_MAX:
+            return f"Please keep the treatment plan under {self.TREATMENT_PLAN_MAX} characters."
+        ref = self._tpn_plan_ref(account_ref)
+        snap = ref.get()
+        old = (snap.to_dict() or {}) if snap.exists else {}
+        if not text:
+            if snap.exists:
+                ref.delete()
+            return ""
+        if old.get("text") == text and bool(old.get("visible_to_patient")) == bool(visible):
+            return ""
+        payload = {
+            "text": text,
+            "visible_to_patient": bool(visible),
+            "updated_at": firestore.SERVER_TIMESTAMP,
+        }
+        if dentist:
+            payload["dentist"] = str(dentist).strip()[:120]
+        ref.set(payload, merge=True)
+        return ""
+
+    def get_treatment_plan(self, uid):
+        if not self._is_admin():
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        try:
+            account_ref = self._tpn_account_ref(uid, request.args.get("patient_id", ""))
+            if account_ref is None:
+                return jsonify({"success": False, "no_account": True, "message": "This patient has no account record yet."}), 404
+            return jsonify({"success": True, "plan": self._tpn_public(self._tpn_plan_ref(account_ref).get())})
+        except Exception as e:
+            print("GET TREATMENT PLAN ERROR:", e)
+            return jsonify({"success": False, "message": "Could not load the treatment plan."}), 500
+
+    def save_treatment_plan(self):
+        """Used by the My Patients dialog (the dashboard saves through
+        save_dental_record instead)."""
+        if not self._is_admin():
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        try:
+            account_ref = self._tpn_account_ref(request.form.get("uid", ""), request.form.get("patient_id", ""))
+            if account_ref is None:
+                return jsonify({"success": False, "message": "This patient has no account record yet, so the plan cannot be saved."}), 404
+            err = self._tpn_write(
+                account_ref,
+                request.form.get("text", ""),
+                request.form.get("visible_to_patient", "") in ("true", "1", "on"),
+                request.form.get("dentist", ""),
+            )
+            if err:
+                return jsonify({"success": False, "message": err}), 400
+            return jsonify({"success": True, "plan": self._tpn_public(self._tpn_plan_ref(account_ref).get())})
+        except Exception as e:
+            print("SAVE TREATMENT PLAN ERROR:", e)
+            return jsonify({"success": False, "message": "Could not save the treatment plan."}), 500
+
+    def get_my_treatment_plan(self):
+        """Patient profile page: the plan, only if the dentist ticked 'visible
+        to patient'. Always scoped to the session account."""
+        uid = session.get("uid")
+        if not uid:
+            return jsonify({"success": False, "message": "Not logged in"}), 401
+        try:
+            snap = self.db.collection(self.Customer_Account).document(uid) \
+                .collection(self.TREATMENT_PLAN_SUB).document(self.TREATMENT_PLAN_DOC).get()
+            if not snap.exists or not (snap.to_dict() or {}).get("visible_to_patient"):
+                return jsonify({"success": True, "plan": None})
+            return jsonify({"success": True, "plan": self._tpn_public(snap, for_patient=True)})
+        except Exception as e:
+            print("GET MY TREATMENT PLAN ERROR:", e)
+            return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
+
     def open_plans(self, patient_id):
         """Plans for this patient that still have a balance. Feeds the
         "follow-up of an existing plan" choice in the treatment form."""
@@ -10205,6 +10328,24 @@ backup. Groups marked "check" may be separate treatments that just share a price
                 }), 404
 
             # =====================================================
+            # DENTAL / TREATMENT PLAN (same Submit button as the record)
+            # =====================================================
+            # Only when the dashboard card actually loaded (plan_present), so a
+            # failed load can never wipe a saved plan.
+            if request.form.get("plan_present") == "1":
+                try:
+                    plan_err = self._tpn_write(
+                        user_ref,
+                        request.form.get("plan_text", ""),
+                        request.form.get("plan_visible") == "true",
+                        request.form.get("plan_dentist", ""),
+                    )
+                    if plan_err:
+                        return jsonify({"success": False, "message": plan_err}), 400
+                except Exception as plan_exc:
+                    print("TREATMENT PLAN SAVE ERROR:", plan_exc)
+
+            # =====================================================
             # GET PATIENT UNIQUE ID 
             # =====================================================
             patient_unq_id = request.form.get(
@@ -10265,6 +10406,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
             statuses = request.form.getlist(
                 "status[]"
             )
+            notes_list = request.form.getlist("notes[]")
 
             # =====================================================
             # DETERMINE NUMBER OF ROWS
@@ -10315,6 +10457,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
                     "dentist": dentists[i],
                     "next_appointment": next_appts[i],
                     "medicine": medicines[i],
+                    "notes": notes_list[i] if i < len(notes_list) else "",
                 }
 
                 if plan_ref:
@@ -10883,6 +11026,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
                         "proc_index": index,        # NEW
                         "dentist": p.get("dentist", ""),
                         "medicine": p.get("medicine", ""),
+                        "notes": p.get("notes", ""),
                         "date": p.get("date", ""),
                         "procedure": p.get("procedure", ""),
                         "paid": p.get("paid", 0),
@@ -11115,7 +11259,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         source_acc_ref = self.db.collection(self.Customer_Account).document(source_uid)
         target_acc_ref = self.db.collection(self.Customer_Account).document(target_uid)
         
-        for sub_name in (self.Appointment_cliets, "Approve", "Done_procedure"):
+        for sub_name in (self.Appointment_cliets, "Approve", "Done_procedure", self.TREATMENT_PLAN_SUB):
             docs = list(source_acc_ref.collection(sub_name).stream())
             for doc in docs:
                 data = doc.to_dict()
@@ -14031,6 +14175,8 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/admin/toggle_user_block", methods=["POST"])(self.toggle_user_block)
         self.app.route("/admin/update_treatment_record", methods=["POST"])(self.update_treatment_record)
         self.app.route("/admin/open_plans/<patient_id>")(self.open_plans)
+        self.app.route("/admin/treatment_plan/<uid>")(self.get_treatment_plan)
+        self.app.route("/admin/save_treatment_plan", methods=["POST"])(self.save_treatment_plan)
         self.app.route("/admin/billing_cleanup")(self.billing_cleanup_page)
         self.app.route("/admin/billing_cleanup/preview")(self.billing_cleanup_preview)
         self.app.route("/admin/billing_cleanup/apply", methods=["POST"])(self.billing_cleanup_apply)
@@ -14045,6 +14191,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/previous_booking_info")(self.previous_booking_info)
         self.app.route("/get_patient_profile_data")(self.get_patient_profile_data)
         self.app.route("/get_my_treatment_record")(self.get_my_treatment_record)
+        self.app.route("/get_my_treatment_plan")(self.get_my_treatment_plan)
         self.app.route("/admin/merge_patients", methods=["POST"])(self.admin_merge_patients)
         self.app.route("/admin/financial_chart_data")(self.admin_financial_chart_data)
         self.app.route("/admin/unpaid_procedures")(self.admin_unpaid_procedures)
