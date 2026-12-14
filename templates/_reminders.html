@@ -12,6 +12,70 @@ body.dark-mode #section-reminders .appointment-table-wrap{box-shadow:0 4px 8px -
 body.dark-mode #section-reminders .appointment-table tbody tr:hover,body.dark-mode #remTable tbody tr:hover,body.dark-mode #remBody tr:hover{background:transparent !important;}
 #remProcedure,#remAccount,#remRange{appearance:none !important;-webkit-appearance:none !important;-moz-appearance:none !important;padding:10px 36px 10px 14px !important;border:1px solid #cbd5e1 !important;border-radius:10px !important;background:#fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center/16px 16px !important;color:#1a1a1a !important;font-size:13.5px !important;font-weight:600 !important;box-shadow:0 1px 2px rgba(15,23,42,.06) !important;}
 body.dark-mode #remProcedure,body.dark-mode #remAccount,body.dark-mode #remRange{background-color:#131a26 !important;border-color:#33415a !important;color:#e2e8f0 !important;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;box-shadow:inset 0 1px 2px rgba(0,0,0,.3) !important;}
+
+/* ---- Reminders: design polish (scoped; behaviour untouched) ---- */
+#section-reminders .rem-views{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(13,71,161,.07);}
+#section-reminders .rem-view{border:0;border-radius:999px;padding:9px 18px;background:transparent;color:#0d47a1;font-weight:700;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease;}
+#section-reminders .rem-view:hover{background:rgba(13,71,161,.1);}
+#section-reminders .rem-view.is-active{background:linear-gradient(135deg,#1565c0,#0d47a1);color:#fff;box-shadow:0 4px 12px rgba(13,71,161,.3);}
+#section-reminders .rem-view:focus-visible,#section-reminders .rem-tab:focus-visible{outline:3px solid rgba(13,71,161,.35);outline-offset:2px;}
+#section-reminders .rem-view__n{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#e53935;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}
+
+#section-reminders .rem-tabs{display:flex;flex-wrap:wrap;gap:8px;}
+#section-reminders .rem-tab{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;border:1px solid rgba(100,116,139,.28);background:rgba(255,255,255,.7);color:#334155;font-weight:600;font-size:13px;cursor:pointer;transition:background-color .15s ease,border-color .15s ease,transform .15s ease;}
+#section-reminders .rem-tab:hover{border-color:#0d47a1;transform:translateY(-1px);}
+#section-reminders .rem-tab.is-active{background:linear-gradient(135deg,#1565c0,#0d47a1);border-color:transparent;color:#fff;box-shadow:0 4px 12px rgba(13,71,161,.28);}
+#section-reminders .rem-tab__n{min-width:20px;padding:1px 7px;border-radius:999px;background:rgba(13,71,161,.12);color:#0d47a1;font-size:11.5px;font-weight:800;text-align:center;}
+#section-reminders .rem-tab.is-active .rem-tab__n{background:rgba(255,255,255,.25);color:#fff;}
+
+#section-reminders .appointment-table-wrap{border:1px solid rgba(100,116,139,.2);border-radius:16px;}
+#section-reminders .appointment-table thead th{padding:14px 16px;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#0d47a1;background:rgba(13,71,161,.07);text-align:left;white-space:nowrap;}
+#section-reminders .appointment-table tbody td{padding:16px;vertical-align:middle;border-bottom:1px solid rgba(100,116,139,.15);}
+#section-reminders .appointment-table tbody tr:last-child td{border-bottom:0;}
+#section-reminders .appointment-table tbody tr.is-unseen td:first-child{box-shadow:inset 4px 0 0 #1565c0;}
+#section-reminders .appointment-table tbody tr.is-unseen td{background:rgba(21,101,192,.05);}
+
+#section-reminders .rem-name{display:block;font-weight:700;font-size:15px;}
+#section-reminders .rem-acct{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;}
+#section-reminders .rem-acct--yes{background:rgba(22,163,74,.14);color:#15803d;}
+#section-reminders .rem-acct--no{background:rgba(100,116,139,.16);color:#475569;}
+#section-reminders .rem-proc{display:block;font-weight:700;}
+#section-reminders .rem-detail{display:block;margin-top:3px;font-size:12px;line-height:1.35;color:#64748b;}
+#section-reminders .rem-due--overdue{color:#c62828;font-weight:700;}
+
+#section-reminders .rem-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.25;}
+#section-reminders .rem-pill::before{content:"";flex:0 0 7px;height:7px;border-radius:50%;background:currentColor;}
+#section-reminders .rem-pill--wait{background:rgba(245,158,11,.16);color:#b45309;}
+#section-reminders .rem-pill--info{background:rgba(13,71,161,.12);color:#0d47a1;}
+#section-reminders .rem-pill--ok{background:rgba(22,163,74,.14);color:#15803d;}
+#section-reminders .rem-pill--bad{background:rgba(229,57,53,.12);color:#c62828;}
+
+#section-reminders .rem-contact{display:flex;flex-direction:column;align-items:center;gap:8px;}
+#section-reminders .rem-contact__num{font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em;}
+#section-reminders .rem-contact__row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;}
+#section-reminders .rem-link{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1px solid rgba(13,71,161,.22);background:rgba(13,71,161,.05);color:#0d47a1;font:inherit;font-size:12px;font-weight:700;text-decoration:none;cursor:pointer;transition:background-color .15s ease,border-color .15s ease;}
+#section-reminders .rem-link:hover{background:rgba(13,71,161,.12);border-color:#0d47a1;}
+#section-reminders .rem-link--icon{padding:5px 8px;}
+#section-reminders .rem-link--mail{max-width:210px;}
+#section-reminders .rem-mail__txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#section-reminders .rem-muted{font-size:12px;color:#94a3b8;font-style:italic;}
+
+#section-reminders .rem-actions{display:flex;align-items:center;justify-content:center;gap:8px;}
+#section-reminders .rem-empty{padding:42px 16px;text-align:center;color:#64748b;}
+
+body.dark-mode #section-reminders .rem-tab{background:#131a26;border-color:#33415a;color:#cbd5e1;}
+body.dark-mode #section-reminders .rem-tab__n{background:rgba(138,180,255,.16);color:#8ab4ff;}
+body.dark-mode #section-reminders .rem-view{color:#8ab4ff;}
+body.dark-mode #section-reminders .rem-views{background:rgba(138,180,255,.1);}
+body.dark-mode #section-reminders .appointment-table thead th{color:#8ab4ff;background:rgba(138,180,255,.1);}
+body.dark-mode #section-reminders .appointment-table tbody td{border-color:#25324a;}
+body.dark-mode #section-reminders .appointment-table tbody tr.is-unseen td{background:rgba(138,180,255,.07);}
+body.dark-mode #section-reminders .rem-detail{color:#94a3b8;}
+body.dark-mode #section-reminders .rem-link{background:rgba(138,180,255,.08);border-color:#33415a;color:#8ab4ff;}
+body.dark-mode #section-reminders .rem-link:hover{background:rgba(138,180,255,.18);}
+@media (prefers-reduced-motion:reduce){
+  #section-reminders .rem-view,#section-reminders .rem-tab,#section-reminders .rem-link{transition:none;}
+}
 </style>
 <div id="section-reminders" class="content-section">
     <section class="content-panel">

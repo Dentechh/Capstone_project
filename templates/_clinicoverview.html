@@ -1,15 +1,59 @@
 <div id="section-clinicoverview" class="content-section active-section">
     {# One greeting banner + schedule per dentist, filled in by clinic-overview.js.
-       Dr. Capizonda (the clinic owner) is always first. #}
+       Dr. Capizonda (the clinic owner) is always first.
+       The placeholder below paints with the page itself (greeting, date and the owner's name
+       need no data), so the banner is never blank while /admin/clinic_overview is working. #}
     <div id="coDentists" aria-live="polite"
          data-logo="{{ url_for('static', filename='img/logo_lightMode.png') }}">
-        <div class="recent-activity">
-            <div class="recent-list">
-                <div class="recent-empty">
-                    <span class="material-symbols-rounded recent-empty__icon" aria-hidden="true">hourglass_top</span>
-                    <p>Loading dentists...</p>
+        <section class="co-dentist co-dentist--skeleton" aria-busy="true">
+            <div class="co-banner">
+                <img class="co-banner__mark" src="{{ url_for('static', filename='img/logo_lightMode.png') }}" alt="" aria-hidden="true">
+                <div class="co-banner__text">
+                    <p class="co-greeting"><span id="coSkelGreeting">Welcome</span>,</p>
+                    <h2 class="co-name"><span id="coSkelName">Dr. Julix Dionne Capizonda</span><span class="co-owner" id="coSkelBadge">Clinic Owner</span></h2>
+                    <p class="co-sub">Schedule today. <span id="coSkelDate"></span></p>
+                    <div class="co-stats" aria-hidden="true">
+                        {% for lbl in ['Accepted Today', 'Pending Requests', 'Total Patients', 'Follow-ups This Week'] %}
+                        <span class="co-stat co-stat--skel">
+                            <span class="co-stat__icon"></span>
+                            <span class="co-stat__data">
+                                <span class="co-skel co-skel--num"></span>
+                                <span class="co-skel co-skel--lbl"></span>
+                            </span>
+                        </span>
+                        {% endfor %}
+                    </div>
+                    <div class="co-next co-next--skel" aria-hidden="true">
+                        <span class="co-skel co-skel--bar"></span>
+                    </div>
                 </div>
             </div>
-        </div>
+            <div class="recent-activity co-schedule co-schedule--skel" aria-hidden="true">
+                <div class="co-skel co-skel--light co-skel--card"></div>
+            </div>
+        </section>
     </div>
+    <script>
+    (function () {
+        try {
+            var p = {};
+            new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', hour12: false,
+                weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+                .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+            var h = parseInt(p.hour, 10) % 24;
+            var g = document.getElementById('coSkelGreeting');
+            var d = document.getElementById('coSkelDate');
+            if (g) g.textContent = h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening';
+            if (d) d.textContent = p.weekday + ', ' + p.month + ' ' + p.day + ', ' + p.year;
+            // Same dentist page as last time (the owner is the default).
+            var sel = ''; try { sel = sessionStorage.getItem('co_dentist_sel_v1') || ''; } catch (e) {}
+            var nm = document.getElementById('coSkelName'), bd = document.getElementById('coSkelBadge');
+            if (sel && sel !== '__all__' && nm && bd && sel !== nm.textContent) {
+                nm.textContent = sel;
+                bd.textContent = 'Collaborating Dentist';
+                bd.className = 'co-owner co-owner--collab';
+            }
+        } catch (e) {}
+    })();
+    </script>
 </div>

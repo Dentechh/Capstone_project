@@ -20,6 +20,190 @@
         margin-right: 6px;
         font-weight: 700;
     }
+
+    /* ================= User Management: table polish =================
+       Same look as My Patients. Styling only (no markup / JS changes), scoped
+       to #userManagementTable / #userMgmtPagination. */
+    .appointment-table-wrap:has(#userManagementTable) {
+        border-radius: 16px;
+        border: 1px solid #dbe5f5;
+        box-shadow: none;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    #userManagementTable thead th {
+        background: linear-gradient(180deg, #eaf1fc 0%, #dde8f8 100%) !important;
+        color: #1e3a8a !important;
+        font-size: 0.74rem;
+        font-weight: 800;
+        letter-spacing: 0.9px;
+        text-transform: uppercase;
+        border-bottom: 2px solid #c3d5f1 !important;
+        padding-top: 14px;
+        padding-bottom: 14px;
+    }
+
+    /* row number: small, muted, tabular (like the # column in My Patients) */
+    #section-usermanagement #userManagementTable tbody tr td:first-child:not([colspan])::before {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #94a3b8;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* name: bold navy */
+    #userManagementTable tbody td:first-child:not([colspan]) {
+        font-weight: 700;
+        color: #0f2a5c;
+    }
+    #userManagementTable tbody td:nth-child(2) {
+        font-variant-numeric: tabular-nums;
+    }
+
+    @media (min-width: 769px) {
+        #userManagementTable tbody tr {
+            transition: background-color .15s ease, box-shadow .15s ease;
+        }
+        #userManagementTable tbody tr:nth-child(even) {
+            background-color: rgba(37, 99, 235, 0.035);
+        }
+        #userManagementTable tbody tr:hover {
+            background-color: rgba(37, 99, 235, 0.09) !important;
+        }
+        #userManagementTable tbody tr:hover td:first-child {
+            box-shadow: inset 4px 0 0 #2563eb;
+        }
+        #userManagementTable tbody td {
+            border-bottom: 1px solid #e8eef8;
+        }
+    }
+
+    /* action buttons: same colours, rounder, with depth + lift */
+    #userManagementTable tbody td:last-child .btn-action {
+        border-radius: 10px;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.18);
+        transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+    }
+    #userManagementTable tbody td:last-child .btn-action:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 16px rgba(15, 23, 42, 0.28);
+        filter: brightness(1.08);
+    }
+    #userManagementTable tbody td:last-child .btn-action:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 4px rgba(15, 23, 42, 0.2);
+    }
+
+    /* search box + sort button */
+    #section-usermanagement .filter-search {
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    #section-usermanagement .filter-search:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+    #section-usermanagement .filter-bar .filter-btn {
+        border-radius: 12px;
+        transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+    }
+    #section-usermanagement .filter-bar .filter-btn:hover {
+        transform: translateY(-2px);
+        border-color: #60a5fa;
+        box-shadow: 0 6px 14px rgba(37, 99, 235, 0.16);
+    }
+    #section-usermanagement .filter-bar .filter-btn:active {
+        transform: none;
+    }
+
+    /* pagination: same design as My Patients / Patients Data */
+    #userMgmtPagination { gap: 10px !important; padding: 6px 0; }
+    #userMgmtPageNumbers { gap: 8px !important; align-items: center; }
+    #userMgmtPageNumbers > span { color: #94a3b8; font-weight: 700; padding: 0 4px; }
+    #userMgmtPagination .filter-btn {
+        min-width: 42px; height: 42px; padding: 0 14px; border-radius: 12px;
+        border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b;
+        font-family: inherit; font-size: 0.92rem; font-weight: 600; line-height: 1;
+        cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+        transition: background .18s ease, border-color .18s ease, color .18s ease,
+                    transform .18s ease, box-shadow .18s ease;
+    }
+    #userMgmtPagination .filter-btn:hover:not(:disabled) {
+        background: #eff6ff; border-color: #60a5fa; color: #1d4ed8;
+        transform: translateY(-2px); box-shadow: 0 6px 14px rgba(37, 99, 235, 0.16);
+    }
+    #userMgmtPageNumbers .filter-btn:disabled {
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        border-color: #2563eb; color: #ffffff; font-weight: 700; opacity: 1;
+        cursor: default; transform: none; box-shadow: 0 6px 16px rgba(37, 99, 235, 0.45);
+    }
+    #userMgmtPagination #userMgmtPrevBtn,
+    #userMgmtPagination #userMgmtNextBtn {
+        padding: 0 22px; background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        border-color: #2563eb; color: #ffffff; font-weight: 700;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+    #userMgmtPagination #userMgmtPrevBtn:hover:not(:disabled),
+    #userMgmtPagination #userMgmtNextBtn:hover:not(:disabled) {
+        background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+        border-color: #1d4ed8; color: #ffffff;
+        box-shadow: 0 8px 18px rgba(37, 99, 235, 0.4);
+    }
+    #userMgmtPageInfo { font-size: 0.9rem; font-weight: 500; color: #64748b; white-space: nowrap; }
+
+    /* dark mode */
+    body.dark-mode .appointment-table-wrap:has(#userManagementTable) {
+        background: #0f172a; border-color: #334155; box-shadow: none;
+    }
+    body.dark-mode #userManagementTable thead th {
+        background: linear-gradient(180deg, #1e293b 0%, #172033 100%) !important;
+        color: #93c5fd !important; border-bottom-color: #334155 !important;
+    }
+    body.dark-mode #userManagementTable tbody td { border-bottom-color: #243247; }
+    body.dark-mode #userManagementTable tbody td:first-child:not([colspan]) { color: #e2e8f0; }
+    body.dark-mode #section-usermanagement #userManagementTable tbody tr td:first-child:not([colspan])::before { color: #64748b; }
+    body.dark-mode #userManagementTable tbody tr:nth-child(even) { background-color: rgba(148, 163, 184, 0.05); }
+    body.dark-mode #userManagementTable tbody tr:hover { background-color: rgba(59, 130, 246, 0.16) !important; }
+    body.dark-mode #section-usermanagement .filter-search:focus {
+        border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.28);
+    }
+    body.dark-mode #userMgmtPagination .filter-btn {
+        background: #1e293b; border-color: #334155; color: #e2e8f0; box-shadow: none;
+    }
+    body.dark-mode #userMgmtPageNumbers .filter-btn:disabled,
+    body.dark-mode #userMgmtPagination #userMgmtPrevBtn,
+    body.dark-mode #userMgmtPagination #userMgmtNextBtn {
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        border-color: #3b82f6; color: #ffffff;
+    }
+    body.dark-mode #userMgmtPageInfo { color: #94a3b8; }
+
+    /* Phone: let the table scroll sideways instead of clipping columns */
+    @media (max-width: 768px) {
+        .appointment-table-wrap:has(#userManagementTable) {
+            overflow-x: auto !important;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+        }
+        #userManagementTable {
+            table-layout: auto !important;
+            width: max-content !important;
+            min-width: 100% !important;
+        }
+        #userManagementTable thead th,
+        #userManagementTable tbody td {
+            white-space: nowrap;
+            padding-left: 12px;
+            padding-right: 12px;
+        }
+        #section-usermanagement #userManagementTable th:first-child,
+        #section-usermanagement #userManagementTable td:first-child {
+            min-width: 210px;
+            padding-left: 14px;
+        }
+    }
 </style>
         <div id="section-usermanagement" class="content-section">
             <section class="content-panel">

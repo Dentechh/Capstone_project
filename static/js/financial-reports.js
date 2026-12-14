@@ -1061,8 +1061,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
 // Initialize charts on load
         document.addEventListener('DOMContentLoaded', () => {
-    loadFinancialChart('today'); // Default for income
-    loadBracesFinancialChart('today'); // Default for braces income
+    loadFinancialChart('monthly'); // Default for income: current month
+    loadBracesFinancialChart('monthly'); // Default for braces income: current month
             loadDashboardStats('today'); // Default for dashboard stats
             loadProcedureCharts('overall'); // Default for procedures (shows all time)
             initDashboardDatePicker();

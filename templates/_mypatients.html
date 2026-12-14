@@ -169,6 +169,73 @@
                 border-color: #3b82f6; color: #ffffff;
             }
             body.dark-mode #myPatientsPageInfo { color: #94a3b8; }
+
+            /* search box + sort/backup buttons: focus ring and hover lift,
+               same as User Management */
+            #section-mypatients .filter-search {
+                transition: border-color .15s ease, box-shadow .15s ease;
+            }
+            #section-mypatients .filter-search:focus {
+                outline: none;
+                border-color: #3b82f6;
+                box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+            }
+            #section-mypatients .filter-bar .filter-btn {
+                border-radius: 12px;
+                transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+            }
+            #section-mypatients .filter-bar .filter-btn:hover {
+                transform: translateY(-2px);
+                border-color: #60a5fa;
+                box-shadow: 0 6px 14px rgba(37, 99, 235, 0.16);
+            }
+            #section-mypatients .filter-bar .filter-btn:active {
+                transform: none;
+            }
+            body.dark-mode #section-mypatients .filter-search:focus {
+                border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.28);
+            }
+
+            /* Phone layout: let the table scroll sideways and keep the # column narrow */
+            @media (max-width: 768px) {
+                .appointment-table-wrap:has(#myPatientsTable) {
+                    overflow-x: auto !important;
+                    overflow-y: hidden;
+                    -webkit-overflow-scrolling: touch;
+                    overscroll-behavior-x: contain;
+                }
+
+                #myPatientsTable {
+                    table-layout: auto !important;
+                    width: max-content !important;
+                    min-width: 100% !important;
+                }
+
+                #myPatientsTable thead th:first-child,
+                #myPatientsTable tbody td[data-cell="num"] {
+                    width: 1% !important;
+                    min-width: 0 !important;
+                    max-width: 48px !important;
+                    padding-left: 12px !important;
+                    padding-right: 4px !important;
+                    text-align: left !important;
+                    white-space: nowrap;
+                }
+
+                #myPatientsTable thead th:nth-child(2),
+                #myPatientsTable tbody td[data-cell="name"] {
+                    min-width: 190px;
+                    padding-left: 6px !important;
+                    white-space: nowrap;
+                }
+
+                #myPatientsTable thead th,
+                #myPatientsTable tbody td {
+                    white-space: nowrap;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                }
+            }
         </style>
 
         <div id="section-mypatients" class="content-section">

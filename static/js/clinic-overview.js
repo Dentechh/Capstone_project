@@ -4,6 +4,42 @@
 (function () {
     var lastLoad = 0;
     var loading = false;
+    var painted = false;          // something real (cached or fresh) is on screen
+    var CACHE_KEY = 'co_overview_v1';
+    var SEL_KEY = 'co_dentist_sel_v1';   // which dentist's page was open (also read by the page placeholder)
+    var ALL = '__all__';
+    function readSel() { try { return sessionStorage.getItem(SEL_KEY) || ''; } catch (e) { return ''; } }
+    function writeSel(v) { try { sessionStorage.setItem(SEL_KEY, v); } catch (e) {} }
+
+    // Clinic clock (Philippines), so the greeting is right without waiting for the server.
+    function manilaParts() {
+        try {
+            var o = {};
+            new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', hour12: false,
+                year: 'numeric', month: '2-digit', day: '2-digit' })
+                .formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; });
+            return { hour: parseInt(o.hour, 10) % 24, day: o.year + '-' + o.month + '-' + o.day };
+        } catch (e) {
+            var d = new Date();
+            return { hour: d.getHours(), day: d.toISOString().slice(0, 10) };
+        }
+    }
+    function localGreeting() {
+        var h = manilaParts().hour;
+        return h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening';
+    }
+    // Last answer from today, kept for the tab session so a refresh repaints at once
+    // while the fresh numbers load in the background.
+    function readCache() {
+        try {
+            var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+            if (c && c.day === manilaParts().day && c.data && c.data.dentists) return c.data;
+        } catch (e) {}
+        return null;
+    }
+    function writeCache(d) {
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ day: manilaParts().day, data: d })); } catch (e) {}
+    }
 
     function el(tag, cls, text) {
         var n = document.createElement(tag);
@@ -258,6 +294,7 @@
 
     function dentistBlock(d, greeting, dateLabel, monthLabel, noticeBar) {
         var block = el('section', 'co-dentist');
+        block.setAttribute('data-dentist', d.name);
 
         var banner = el('div', 'co-banner');
         var mark = el('img', 'co-banner__mark');
@@ -290,18 +327,66 @@
         return block;
     }
 
+    // One chip per dentist (plus "All dentists") so the page shows one dentist at a time
+    // instead of stacking every dentist's banner, schedule and summary.
+    function switcher(dentists, onPick) {
+        var bar = el('div', 'co-switch');
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', 'Choose a dentist');
+        var items = dentists.map(function (d) { return { key: d.name, label: d.name, count: d.accepted_today }; });
+        items.push({ key: ALL, label: 'All dentists' });
+        items.forEach(function (it) {
+            var b = el('button', 'co-pick');
+            b.type = 'button';
+            b.setAttribute('data-key', it.key);
+            b.appendChild(el('span', 'co-pick__name', it.label));
+            if (typeof it.count === 'number') {
+                var n = el('span', 'co-pick__n', String(it.count));
+                n.title = 'Accepted today';
+                b.appendChild(n);
+            }
+            b.addEventListener('click', function () { onPick(it.key); });
+            bar.appendChild(b);
+        });
+        return bar;
+    }
+
     function render(data) {
         var root = document.getElementById('coDentists');
         root.textContent = '';
-        var bar = notices(data.notices);
-        data.dentists.forEach(function (d, i) {
-            root.appendChild(dentistBlock(d, data.greeting, data.date_label, data.month_label, i === 0 ? bar : null));
+        var ds = data.dentists || [];
+        var blocks = {};
+        var bar = null;
+
+        function apply(key) {
+            var ok = key === ALL || ds.some(function (d) { return d.name === key; });
+            if (!ok) key = ds.length ? ds[0].name : ALL;          // owner is always first
+            root.classList.toggle('co-all', key === ALL);
+            ds.forEach(function (d) { blocks[d.name].hidden = !(key === ALL || d.name === key); });
+            if (bar) {
+                Array.prototype.forEach.call(bar.children, function (b) {
+                    b.setAttribute('aria-pressed', b.getAttribute('data-key') === key ? 'true' : 'false');
+                });
+            }
+            return key;
+        }
+
+        if (ds.length > 1) {
+            bar = switcher(ds, function (k) { writeSel(apply(k)); });
+            root.appendChild(bar);
+        }
+        ds.forEach(function (d) {
+            // every banner carries the clinic-wide notices, so they show whichever dentist is open
+            var blk = dentistBlock(d, localGreeting(), data.date_label, data.month_label, notices(data.notices));
+            blocks[d.name] = blk;
+            root.appendChild(blk);
         });
+        apply(ds.length > 1 ? readSel() : (ds[0] ? ds[0].name : ALL));
     }
 
     function fail() {
         var root = document.getElementById('coDentists');
-        if (root && !lastLoad) {
+        if (root && !lastLoad && !painted) {
             root.textContent = '';
             var box = el('div', 'recent-empty');
             box.appendChild(icon('cloud_off', 'recent-empty__icon'));
@@ -320,6 +405,12 @@
     window.loadClinicOverview = function () {
         if (loading) return;
         loading = true;
+        // Nothing real on screen yet: repaint from today's last answer right away.
+        var holder = document.getElementById('coDentists');
+        if (!painted && holder && !holder.querySelector('.co-dentist:not(.co-dentist--skeleton)')) {
+            var cached = readCache();
+            if (cached) { render(cached); painted = true; }
+        }
         var ctrl = window.AbortController ? new AbortController() : null;
         var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
         fetch('/admin/clinic_overview', {
@@ -328,7 +419,7 @@
         })
             .then(function (r) { return r.json(); })
             .then(function (d) {
-                if (d && d.success) { render(d); lastLoad = Date.now(); } else { fail(); }
+                if (d && d.success) { render(d); painted = true; lastLoad = Date.now(); writeCache(d); } else { fail(); }
             })
             .catch(fail)
             .then(function () { clearTimeout(timer); loading = false; });

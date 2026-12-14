@@ -6326,6 +6326,47 @@ setTimeout(go,3000);})();
         }
 
         # ---------------------------------------------------------
+        # EXISTING PATIENT: FILL THE DETAILS FROM THE RECORD ON FILE
+        # ---------------------------------------------------------
+        #
+        # The admin form no longer asks again for address, nationality,
+        # religion, occupation or civil status when the patient is already
+        # on file. Anything left blank is copied from what the clinic
+        # already has, so the appointment still carries the full set.
+        # Values the admin did type (Edit on the form) are never replaced.
+
+        if patient_mode == "existing" and uid:
+            try:
+                on_file = self._patient_details_for(uid)
+                acc_doc = self.db.collection(
+                    self.Customer_Account
+                ).document(uid).get()
+                acc_data = (acc_doc.to_dict() or {}) if acc_doc.exists else {}
+                contact_on_file, sex_on_file, civil_on_file = (
+                    self._resolve_account_identity(uid, acc_data)
+                )
+                fill = {
+                    "Address": on_file.get("address", ""),
+                    "Nationality": on_file.get("nationality", ""),
+                    "Religion": on_file.get("religion", ""),
+                    "Occupation": on_file.get("occupation", ""),
+                    "CivilStatus": civil_on_file,
+                    "ContactNumber": contact_on_file,
+                    "Sex": sex_on_file,
+                }
+                for key, value in fill.items():
+                    if value and not str(data.get(key) or "").strip():
+                        data[key] = bleach.clean(str(value))
+                if not str(data.get("Age") or "").strip() and birthday:
+                    age_on_file, _birth_year = self.compute_age_and_birth_year(
+                        birthday
+                    )
+                    if age_on_file not in (None, ""):
+                        data["Age"] = str(age_on_file)
+            except Exception as e:
+                print("EXISTING PATIENT DETAILS FILL ERROR:", e)
+
+        # ---------------------------------------------------------
         # VALIDATE APPOINTMENT
         # ---------------------------------------------------------
 
@@ -7951,7 +7992,10 @@ setTimeout(go,3000);})();
 
         query = str((request.get_json(silent=True) or {}).get("q", "")).strip().lower()
 
-        if len(query) < 2:
+        # One letter is enough: the admin booking box suggests patients as
+        # soon as something is typed. A single letter only matches the START
+        # of a name, so it does not return half the clinic.
+        if len(query) < 1:
             return jsonify([])
 
         MAX_RESULTS = 20
@@ -7971,12 +8015,16 @@ setTimeout(go,3000);})();
 
             full_name = " ".join(part for part in [first, middle, last] if part)
 
-            if not (
-                query in first.lower()
-                or query in middle.lower()
-                or query in last.lower()
-                or query in full_name.lower()
-            ):
+            name_parts = [p.lower() for p in (first, middle, last) if p]
+            starts = (
+                any(p.startswith(query) for p in name_parts)
+                or full_name.lower().startswith(query)
+            )
+            if len(query) == 1:
+                matched = starts
+            else:
+                matched = starts or query in full_name.lower()
+            if not matched:
                 continue
 
             account_uid = data.get("account_uid") or ""
@@ -7990,11 +8038,15 @@ setTimeout(go,3000);})();
                 "lastname": last,
                 "name": full_name,
                 "email": email,
-                "birthday": data.get("birthday", "")
+                "birthday": data.get("birthday", ""),
+                "_rank": 0 if starts else 1,
             })
 
-            if len(results) >= MAX_RESULTS:
-                break
+        # Names that START with what was typed come first.
+        results.sort(key=lambda r: (r["_rank"], r["name"].lower()))
+        results = results[:MAX_RESULTS]
+        for r in results:
+            r.pop("_rank", None)
 
         return jsonify(results)
     

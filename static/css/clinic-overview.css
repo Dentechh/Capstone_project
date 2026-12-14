@@ -36,9 +36,11 @@
     bottom: -40px;
     height: 120%;
     max-height: 340px;
-    opacity: .16;
+    opacity: .22;
     pointer-events: none;
-    filter: brightness(0) invert(1);
+    /* multiply keeps only the logo's coloured parts; a plain white/opaque
+       background simply disappears instead of showing as a pale square */
+    mix-blend-mode: multiply;
 }
 
 .co-banner::after {
@@ -231,3 +233,78 @@ body.dark-mode .co-banner .co-notice--warn {
 @media (max-width: 900px) {
     .co-schedule .recent-list { grid-template-columns: 1fr; }
 }
+
+/* ---------- Polish: entrance, depth, focus ---------- */
+.co-dentist { animation: co-in .35s ease both; }
+@keyframes co-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.co-banner {
+    background:
+        radial-gradient(circle at 12% -10%, rgba(255, 255, 255, .18), transparent 45%),
+        linear-gradient(135deg, #0d3f9e 0%, #1f63d8 55%, #4a90f2 100%);
+}
+.co-greeting { letter-spacing: .02em; text-transform: none; }
+.co-name { letter-spacing: -.01em; }
+.co-stats { gap: 14px; }
+.co-stat { box-shadow: 0 6px 18px rgba(8, 36, 96, .18); }
+.co-stat:focus-visible, .co-notice:focus-visible { outline: 3px solid rgba(255, 255, 255, .75); outline-offset: 2px; }
+.co-stat__data strong { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.co-next { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
+
+/* ---------- Loading placeholder (painted with the page, replaced by real data) ---------- */
+.co-skel {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, .16) 25%, rgba(255, 255, 255, .34) 37%, rgba(255, 255, 255, .16) 63%);
+    background-size: 400% 100%;
+    animation: co-shimmer 1.4s ease infinite;
+}
+@keyframes co-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+.co-skel--num { width: 34px; height: 24px; margin-bottom: 5px; }
+.co-skel--lbl { width: 100px; height: 11px; }
+.co-skel--bar { width: min(320px, 70%); height: 16px; }
+.co-stat--skel { pointer-events: none; }
+.co-next--skel { min-height: 50px; }
+.co-schedule--skel { margin-top: 24px; }
+.co-skel--light {
+    background: linear-gradient(90deg, rgba(13, 63, 158, .06) 25%, rgba(13, 63, 158, .13) 37%, rgba(13, 63, 158, .06) 63%);
+    background-size: 400% 100%;
+}
+.co-skel--card { height: 150px; border-radius: 16px; }
+body.dark-mode .co-skel--light {
+    background: linear-gradient(90deg, rgba(138, 180, 255, .07) 25%, rgba(138, 180, 255, .16) 37%, rgba(138, 180, 255, .07) 63%);
+    background-size: 400% 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+    .co-skel, .co-dentist { animation: none; }
+}
+
+
+/* ---------- Dentist switcher (one dentist's page at a time) ---------- */
+.co-dentist[hidden] { display: none; }
+.co-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.co-pick {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 16px; border-radius: 999px;
+    border: 1px solid #dbe6fb; background: rgba(255, 255, 255, .92); color: #0d3f9e;
+    font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(13, 63, 158, .1);
+    transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.co-pick:hover { transform: translateY(-1px); border-color: #1f63d8; }
+.co-pick:focus-visible { outline: 3px solid rgba(13, 63, 158, .4); outline-offset: 2px; }
+.co-pick[aria-pressed="true"] {
+    background: linear-gradient(135deg, #1565c0, #0d3f9e);
+    border-color: transparent; color: #fff;
+    box-shadow: 0 6px 16px rgba(13, 63, 158, .3);
+}
+.co-pick__n {
+    min-width: 22px; padding: 1px 7px; border-radius: 999px;
+    background: rgba(13, 63, 158, .12); font-size: .75rem; text-align: center;
+}
+.co-pick[aria-pressed="true"] .co-pick__n { background: rgba(255, 255, 255, .25); }
+/* "All dentists" stacks the pages again; show the clinic-wide notices once, on the first */
+.co-all .co-dentist:not(:first-of-type) .co-notices { display: none; }
+body.dark-mode .co-pick { background: #131a26; border-color: #25324a; color: #8ab4ff; }
+body.dark-mode .co-pick[aria-pressed="true"] { background: linear-gradient(135deg, #1565c0, #0d3f9e); border-color: transparent; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .co-pick { transition: none; } }
