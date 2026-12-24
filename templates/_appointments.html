@@ -64,6 +64,26 @@
 @media (prefers-reduced-motion:reduce){
   #section-appointments #newAppointmentBtn,#section-appointments .appointment-table tbody td{transition:none;}
 }
+/* Fixed column widths, so nothing gets squeezed or pushed off screen. */
+#section-appointments .appointment-table{table-layout:fixed !important;width:100% !important;min-width:1050px !important;}
+#section-appointments .appointment-table th:nth-child(1){width:16% !important;}
+#section-appointments .appointment-table th:nth-child(15){width:11% !important;}
+#section-appointments .appointment-table th:nth-child(16){width:18% !important;}
+#section-appointments .appointment-table th:nth-child(17){width:15% !important;}
+#section-appointments .appointment-table th:nth-child(18){width:20% !important;}
+#section-appointments .appointment-table th:nth-child(19){width:8% !important;}
+#section-appointments .appointment-table th:nth-child(20){width:12% !important;}
+#section-appointments .appointment-table th,
+#section-appointments .appointment-table td{min-width:0 !important;padding-left:12px !important;padding-right:12px !important;word-break:normal !important;overflow-wrap:normal !important;}
+#section-appointments .appointment-table .badge,
+#section-appointments .appointment-table .urg-badge{white-space:nowrap !important;}
+#section-appointments .appointment-table td:nth-child(18) input,
+#section-appointments .dentist-select{width:100% !important;min-width:0 !important;}
+#section-appointments .appt-actions{flex-wrap:nowrap;gap:6px;}
+/* Numbering before each name */
+#section-appointments #appointmentsTable tbody{counter-reset:appt;}
+#section-appointments #appointmentsTable tbody tr{counter-increment:appt;}
+#section-appointments #appointmentsTable tbody td:first-child::before{content:counter(appt) ". " !important;color:#64748b;}
 </style>
         <div id="section-appointments" class="content-section">
             <section class="content-panel">
@@ -114,7 +134,7 @@
                         'urgent' else ('normal' if urgency_lc == 'normal' else 'unset')) %}
                         {% set urgency_label = urgency_raw if urgency_raw else 'Unspecified' %}
                         <tr data-appointment='{{ appointment|tojson|safe }}' data-urgency="{{ urgency_key }}">
-                            <td>{{ appointment.FirstName }}</td>
+                            <td>{{ [appointment.FirstName, appointment.MiddleName, appointment.LastName]|select|join(' ') }}</td>
                             <td style="display:none;">{{ appointment.uid }}</td>
                             <td style="display:none;">{{ appointment.id }}</td>
                             <td style="display:none;">{{ appointment.MiddleName }}</td>
@@ -182,3 +202,60 @@
 
         <script src="{{ url_for('static', filename='js/appointments-helpers.js') }}?v=3"></script>
         <script src="{{ url_for('static', filename='js/load-more.js') }}?v=2"></script>
+
+        <script>
+        /* Full patient name (also for "Load More" rows) and default dentist. */
+        (function () {
+            var DEFAULT_DENTIST = 'Dr. Julix Dionne Capizonda';
+            var section = document.getElementById('section-appointments');
+
+            function apply() {
+                section.querySelectorAll('tr[data-appointment]').forEach(function (row) {
+                    try {
+                        var a = JSON.parse(row.getAttribute('data-appointment'));
+                        var name = [a.FirstName, a.MiddleName, a.LastName].filter(Boolean).join(' ');
+                        if (name && row.cells[0].textContent.trim() !== name) row.cells[0].textContent = name;
+                    } catch (e) {}
+
+                    // Fill once only, so the dentist can still change it.
+                    var box = row.querySelector('input[placeholder^="Select or type"]');
+                    if (box && !box.dataset.defaulted) {
+                        box.dataset.defaulted = '1';
+                        if (!box.value) {
+                            box.value = DEFAULT_DENTIST;
+                            box.dispatchEvent(new Event('input', { bubbles: true }));
+                            box.dispatchEvent(new Event('change', { bubbles: true }));
+                            box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+                        }
+                    }
+                });
+            }
+
+            // The box filters its list by the typed text, so empty it while
+            // opening (all dentists show) and restore it if nothing is picked.
+            function showAll(e) {
+                var cell = e.target.closest('td');
+                var box = cell && cell.querySelector('input[placeholder^="Select or type"]');
+                if (!box || !box.value) return;
+                box.dataset.previous = box.value;
+                box.value = '';
+                box.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            function restore(e) {
+                var box = e.target;
+                if (!box.matches('input[placeholder^="Select or type"]')) return;
+                setTimeout(function () {
+                    if (!box.value && box !== document.activeElement) {
+                        box.value = box.dataset.previous || DEFAULT_DENTIST;
+                        box.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }, 250);
+            }
+            section.addEventListener('mousedown', showAll, true);
+            section.addEventListener('focusout', restore);
+
+            new MutationObserver(apply).observe(section, { childList: true, subtree: true });
+            document.addEventListener('DOMContentLoaded', apply);
+            window.addEventListener('load', apply);
+        })();
+        </script>
