@@ -22,6 +22,8 @@ from about_info import AboutInfoMixin
 from location_info import LocationInfoMixin
 
 import bleach
+from functools import wraps
+from google.api_core.exceptions import Conflict
 import firebase_admin
 import requests
 from dotenv import load_dotenv
@@ -59,6 +61,32 @@ PH_TZ = timezone(timedelta(hours=8))
 MAX_BLOCK_RANGE_DAYS = 90
 MAX_UNBLOCK_RANGE_DAYS = 366
 MAX_PAST_MARK_LOOKBACK_DAYS = 730
+
+
+def booking_locked(busy):
+    """One booking write at a time (across all server workers), so two people
+    cannot both take the last place in an hour."""
+    def decorate(fn):
+        @wraps(fn)
+        def wrapper(self, *args, **kwargs):
+            ref = self.db.collection("SlotLocks").document("booking")
+            for _ in range(40):
+                try:
+                    ref.create({"at": datetime.now(UTC).timestamp()})
+                    break
+                except Conflict:
+                    held = ref.get().to_dict() or {}
+                    if datetime.now(UTC).timestamp() - held.get("at", 0) > 60:
+                        ref.delete()       # left behind by a crashed request
+                    threading.Event().wait(0.25)
+            else:
+                return busy(self)
+            try:
+                return fn(self, *args, **kwargs)
+            finally:
+                ref.delete()
+        return wrapper
+    return decorate
 
 
 def parse_ymd(value):
@@ -1125,74 +1153,107 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         return normalized
 
 
-    def find_appointment_conflict(self, dentist_name, appointment_date, exclude_doc_id=None):
-        """
-        Check whether an already-ACCEPTED appointment (Approve collection)
-        exists for the same dentist at the same date/time.
+    SLOT_CAPACITY = 3          # patients per hour, whole clinic
+    SLOT_FULL_MESSAGE = "That hour is already full (3 patients). Please choose another time."
+    BOOKING_BUSY_MESSAGE = "Another booking is being saved. Please try again in a moment."
 
-        Only checks confirmed appointments, not pending requests -- two
-        pending requests can compete for the same slot, and the conflict
-        only matters once one of them actually gets accepted.
+    def _slot_counts(self, day, accepted_only=False, exclude_id=None):
+        """{"09:00": n} of appointments holding a place on `day`.
+        Accepted ones and (unless accepted_only) pending requests count.
+        Errors are not caught, so a failed read never lets a booking through."""
+        counts = {}
 
-        NOTE: the query filters on appointment_date server-side, which
-        needs a collection-group index on Approve.appointment_date. If that
-        index is missing the check fails loudly in the console (see the
-        except block below) instead of scanning the whole collection.
-        """
+        def tally(doc):
+            data = doc.to_dict() or {}
+            when = str(data.get("appointment_date", "")).strip()
+            status = str(data.get("status", "")).strip().lower()
+            if (doc.id in ("next_visit", exclude_id) or when[:10] != day
+                    or status.startswith(("declin", "cancel", "reject"))):
+                return
+            counts[when[11:16]] = counts.get(when[11:16], 0) + 1
 
-        dentist_name = self.normalize_dentist_name(dentist_name)
-        appointment_date = str(appointment_date or "").strip()
+        accepted = (
+            self.db.collection_group("Approve")
+            .where(filter=FieldFilter("appointment_date", ">=", day + " 00:00"))
+            .where(filter=FieldFilter("appointment_date", "<=", day + " 23:59"))
+            .stream()
+        )
+        for doc in accepted:
+            tally(doc)
+        if not accepted_only:
+            pending = (self.db.collection_group(self.Appointment_cliets)
+                       .select(["appointment_date", "status"]).stream())
+            for doc in pending:
+                tally(doc)
+        return counts
 
-        if not dentist_name or not appointment_date:
-            return None
+    def _slot_is_full(self, appointment_date, accepted_only=False, exclude_id=None):
+        when = str(appointment_date or "").strip()
+        if len(when) < 16:
+            return False
+        counts = self._slot_counts(when[:10], accepted_only, exclude_id)
+        return counts.get(when[11:16], 0) >= self.SLOT_CAPACITY
 
+    def admin_booked_counts(self):
+        """Admin: bookings per day, so the dentist sees busy dates before closing one."""
+        if not self._is_admin():
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        first = request.args.get("from", "").strip()
+        last = request.args.get("to", "").strip()
         try:
-            # Narrow to only appointments at this exact date/time instead
-            # of scanning the entire Approve collection group.
-            # appointment_date comes from a fixed set of UI-selected time
-            # slots (flatpickr date + dropdown time), not free-typed text,
-            # so it's safe to filter on directly with no normalization
-            # mismatch risk -- unlike DentistName, which IS free-typed and
-            # still needs the Python-side normalize+compare below.
-            approve_docs = list(
-                self.db.collection_group("Approve")
-                .where(filter=FieldFilter("appointment_date", "==", appointment_date))
-                .stream()
-            )
+            span = datetime.strptime(last, "%Y-%m-%d") - datetime.strptime(first, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"success": False, "message": "Invalid date"}), 400
+        if not 0 <= span.days <= 45:
+            return jsonify({"success": False, "message": "Invalid date range"}), 400
+        try:
+            days = {}
+            for group, kind in (("Approve", "accepted"), (self.Appointment_cliets, "pending")):
+                query = (
+                    self.db.collection_group(group)
+                    .where(filter=FieldFilter("appointment_date", ">=", first + " 00:00"))
+                    .where(filter=FieldFilter("appointment_date", "<=", last + " 23:59"))
+                )
+                for doc in query.stream():
+                    data = doc.to_dict() or {}
+                    status = str(data.get("status", "")).strip().lower()
+                    if doc.id == "next_visit" or status.startswith(("declin", "cancel", "reject")):
+                        continue
+                    day = str(data.get("appointment_date", ""))[:10]
+                    days.setdefault(day, {"accepted": 0, "pending": 0})[kind] += 1
+            return jsonify({"success": True, "days": days})
         except Exception as e:
-            # Returning None means "no conflict", so a failure here (most
-            # often a missing collection-group index on Approve.appointment_date)
-            # would silently allow double-booking. Make it impossible to miss.
-            print("=" * 60)
-            print("!! FIND APPOINTMENT CONFLICT FAILED -- DOUBLE-BOOKING CHECK IS OFF !!")
-            print("   Create a collection-group index on Approve.appointment_date")
-            print("   (Firebase console > Firestore > Indexes > Single field > Collection group).")
-            print("   Error:", e)
-            print("=" * 60)
-            return None
+            print("BOOKED COUNTS ERROR:", e)
+            return jsonify({"success": False, "message": "Could not load bookings."}), 500
 
-        for doc in approve_docs:
-
-            if exclude_doc_id and doc.id == exclude_doc_id:
-                continue
-
-            data = doc.to_dict()
-
-            existing_dentist = self.normalize_dentist_name(
-                data.get("DentistName", "")
-            )
-            existing_date = str(data.get("appointment_date", "")).strip()
-
-            if existing_dentist == dentist_name and existing_date == appointment_date:
-                return {
-                    "appointment_id": doc.id,
-                    "patient_name": f"{data.get('FirstName','')} {data.get('LastName','')}".strip(),
-                    "dentist_name": self.display_dentist_name(data.get("DentistName", "")),
-                    "appointment_date": existing_date
-                }
-
-        return None
-
+    def slot_availability(self):
+        """Public: places left per hour on a date. Counts only, no patient data."""
+        day = request.args.get("date", "").strip()
+        try:
+            datetime.strptime(day, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"success": False, "message": "Invalid date"}), 400
+        try:
+            counts = self._slot_counts(day)
+            closed = next((b for b in self._load_blocked_slots() if b.get("date") == day), {})
+            now = datetime.now(PH_TZ)
+            today, clock = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
+            slots = []
+            for t in self.CLINIC_TIME_SLOTS:
+                booked = counts.get(t, 0)
+                left = max(self.SLOT_CAPACITY - booked, 0)
+                if closed.get("full_day") or t in (closed.get("blocked_times") or []):
+                    state, left = "closed", 0
+                elif day < today or (day == today and t <= clock):
+                    state, left = "passed", 0
+                else:
+                    state = "open" if left else "full"
+                slots.append({"time": t, "booked": booked, "left": left, "state": state})
+            return jsonify({"success": True, "date": day, "capacity": self.SLOT_CAPACITY,
+                            "slots": slots})
+        except Exception as e:
+            print("SLOT AVAILABILITY ERROR:", e)
+            return jsonify({"success": False, "message": "Could not load slots."}), 500
 
     def find_patient(
         self,
@@ -2407,6 +2468,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         payload, status = res if isinstance(res, tuple) else (res, 200)
         return jsonify(payload), status
 
+    @booking_locked(lambda self: ({"success": False, "message": self.BOOKING_BUSY_MESSAGE}, 503))
     def _reschedule_appointment_core(self, uid, appointment_id, new_date, new_time, dentist_name, source):
         """
         Move an appointment to a new date/time. `source` says where it lives:
@@ -2481,22 +2543,6 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
                 return ({"success": False, "message": "That is already the current schedule."}), 400
 
             check_dentist = dentist_name or appt_data.get("DentistName", "")
-            if check_dentist:
-                conflict = self.find_appointment_conflict(
-                    dentist_name=check_dentist,
-                    appointment_date=new_dt,
-                    exclude_doc_id=appointment_id if source == "accepted" else None
-                )
-                if conflict:
-                    return ({
-                        "success": False,
-                        "message": (
-                            f"{conflict['dentist_name'] or 'This dentist'} already has an "
-                            f"accepted appointment with {conflict['patient_name'] or 'another patient'} "
-                            f"at {conflict['appointment_date']}. Please pick another slot."
-                        )
-                    }), 409
-
             appt_ref.update({
                 "appointment_date": new_dt,
                 "previous_appointment_date": old_dt,
@@ -4741,6 +4787,7 @@ setTimeout(go,3000);})();
         return render_template("about.html", name=name, email=email, profile_pic=profile_pic)
     
     
+    @booking_locked(lambda self: (flash(self.BOOKING_BUSY_MESSAGE, "error"), redirect(url_for("google_index")))[1])
     def google_bookedCustomer(self):
         uid = session.get('uid')
         email = session.get('email')
@@ -4867,6 +4914,10 @@ setTimeout(go,3000);})();
                 f"Sorry, that date/time is unavailable ({block_reason}). Please choose another slot.",
                 "error"
             )
+            return redirect(url_for("google_index"))
+
+        if self._slot_is_full(appointment_date):
+            flash(self.SLOT_FULL_MESSAGE, "error")
             return redirect(url_for("google_index"))
         
 
@@ -5023,6 +5074,7 @@ setTimeout(go,3000);})();
         return redirect(url_for("index"))
     
     
+    @booking_locked(lambda self: (flash(self.BOOKING_BUSY_MESSAGE, "error"), redirect(url_for("index")))[1])
     def bookedCustomer(self):
         uid = session.get('uid')
         email = session.get('email')
@@ -5150,6 +5202,10 @@ setTimeout(go,3000);})();
                 f"Sorry, that date/time is unavailable ({block_reason}). Please choose another slot.",
                 "error"
             )
+            return redirect(url_for("index"))
+
+        if self._slot_is_full(appointment_date):
+            flash(self.SLOT_FULL_MESSAGE, "error")
             return redirect(url_for("index"))
 
         # ---------------------------------------------------------
@@ -5483,6 +5539,7 @@ setTimeout(go,3000);})();
         return jsonify({"success": True, "date": tomorrow, "sent": sent, "skipped": skipped, "failed": failed})
 
 
+    @booking_locked(lambda self: (jsonify({"success": False, "message": self.BOOKING_BUSY_MESSAGE}), 503))
     def approve(self):
 
         uid = request.form.get("user_id", "").strip()
@@ -5640,32 +5697,6 @@ setTimeout(go,3000);})();
                         f"Use Reschedule to move it to an open slot."
                     )
                 }), 409
-        # -------------------------------------------------------------
-        # DOUBLE-BOOKING CHECK
-        # -------------------------------------------------------------
-        # Only relevant when actually accepting -- two pending requests
-        # can compete for the same slot, but it only becomes a real
-        # conflict once one of them gets confirmed here.
-
-        if action == "accept":
-
-            conflict = self.find_appointment_conflict(
-                dentist_name=dentist_name,
-                appointment_date=data.get("appointment_date", "")
-            )
-
-            if conflict:
-                return jsonify({
-                    "success": False,
-                    "message": (
-                        f"{conflict['dentist_name'] or 'This dentist'} already "
-                        f"has an accepted appointment with "
-                        f"{conflict['patient_name'] or 'another patient'} at "
-                        f"{conflict['appointment_date']}. Please choose a "
-                        f"different time or dentist before accepting."
-                    )
-                }), 409
-
 
         try:
 
@@ -5756,6 +5787,7 @@ setTimeout(go,3000);})();
             return f"Failed to {action} appointment. Please try again.", 500
     
     
+    @booking_locked(lambda self: (jsonify({"success": False, "message": self.BOOKING_BUSY_MESSAGE}), 503))
     def admin_create_appointment(self):
         if not session.get('admin_logged_in'):
             return jsonify({
@@ -6381,33 +6413,6 @@ setTimeout(go,3000);})();
                 "success": False,
                 "message": "Appointment date is required"
             }), 400
-
-        # ---------------------------------------------------------
-        # DOUBLE-BOOKING CHECK
-        # ---------------------------------------------------------
-        #
-        # This route writes straight into Approve (auto-confirmed),
-        # unlike the patient-facing booking flow which lands in
-        # "appointments" first and only becomes confirmed once admin
-        # accepts it. So the conflict check has to run here too.
-        #
-
-        conflict = self.find_appointment_conflict(
-            dentist_name=data["DentistName"],
-            appointment_date=data["appointment_date"]
-        )
-
-        if conflict:
-            return jsonify({
-                "success": False,
-                "message": (
-                    f"{conflict['dentist_name'] or 'This dentist'} already "
-                    f"has an accepted appointment with "
-                    f"{conflict['patient_name'] or 'another patient'} at "
-                    f"{conflict['appointment_date']}. Please choose a "
-                    f"different time or dentist."
-                )
-            }), 409
 
         # ---------------------------------------------------------
         # SAVE APPOINTMENT
@@ -7132,30 +7137,6 @@ setTimeout(go,3000);})();
                     )
                 }), 409
 
-            # No exclude_doc_id on purpose. The appointment being edited has an
-            # empty DentistName, so it can never match the dentist being set
-            # and would skip nothing -- whereas find_appointment_conflict
-            # compares exclude_doc_id by doc id alone, so passing one could
-            # wave through a genuine conflict with another patient's document
-            # that happens to share an id.
-
-            conflict = self.find_appointment_conflict(
-                dentist_name=dentist_name,
-                appointment_date=appt_data.get("appointment_date", "")
-            )
-
-            if conflict:
-                return jsonify({
-                    "success": False,
-                    "message": (
-                        f"{conflict['dentist_name'] or 'This dentist'} already "
-                        f"has an accepted appointment with "
-                        f"{conflict['patient_name'] or 'another patient'} at "
-                        f"{conflict['appointment_date']}. Please choose a "
-                        f"different dentist."
-                    )
-                }), 409
-
             approve_ref.update({
                 "DentistName": dentist_name,
                 "dentist_assigned_at": datetime.now(UTC).isoformat(),
@@ -7809,11 +7790,11 @@ setTimeout(go,3000);})();
                             ms["count"] += 1
                             pn = str(p.get("procedure") or "").strip() or "Not specified"
                             ms["services"][pn] = ms["services"].get(pn, 0) + 1
-                        if week_start_str <= date_str <= today_str:
-                            paid = self.safe_float(p.get("paid", 0))
-                            income[k]["week"] += paid
-                            if date_str == today_str:
-                                income[k]["today"] += paid
+                        for paid_on, paid in self._income_entries(p):
+                            if week_start_str <= paid_on <= today_str:
+                                income[k]["week"] += paid
+                                if paid_on == today_str:
+                                    income[k]["today"] += paid
         except Exception as e:
             print("CLINIC OVERVIEW TREATMENT RECORDS ERROR:", e)
 
@@ -8708,6 +8689,30 @@ setTimeout(go,3000);})();
         }
         new_row = dict(existing)      # keeps plan_id / payments / plan_ref
         new_row.update(edited_fields)
+
+        # Keep the payment log in step, so money added by an edit counts today.
+        if not is_follow_up:
+            log = [dict(x) for x in (existing.get("payments") or []) if isinstance(x, dict)]
+            old_date = str(existing.get("date") or "")
+            if not log and old_paid > 0:
+                log.append({"id": uuid.uuid4().hex[:12], "date": old_date,
+                            "amount": old_paid, "method": "Not recorded", "recorded_by": ""})
+            for x in log:       # visit date corrected: move its same-day payments too
+                if x.get("date") == old_date:
+                    x["date"] = new_row["date"]
+            added = round(updated_paid - old_paid, 2)
+            if added > 0:
+                log.append({"id": uuid.uuid4().hex[:12], "date": self._plan_today(),
+                            "amount": added, "method": "Not recorded",
+                            "recorded_by": session.get("admin_uid", "")})
+            excess = round(sum(self.safe_float(x.get("amount", 0)) for x in log) - updated_paid, 2)
+            for x in reversed(log):     # Fee Paid lowered: trim the newest entries
+                if excess <= 0:
+                    break
+                cut = min(excess, self.safe_float(x.get("amount", 0)))
+                x["amount"] = round(self.safe_float(x.get("amount", 0)) - cut, 2)
+                excess = round(excess - cut, 2)
+            new_row["payments"] = [x for x in log if self.safe_float(x.get("amount", 0)) > 0]
         procedures[proc_index] = new_row
 
         try:
@@ -10096,7 +10101,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         new["status"] = "Paid" if new["balance"] <= 0 else "Not Paid"
         return new
 
-    def _plan_pay(self, account_uid, plan_ref, amount, method, staff, allow_zero=False):
+    def _plan_pay(self, account_uid, plan_ref, amount, method, staff, allow_zero=False, when=None):
         """Add a payment to a plan inside a Firestore transaction (two staff
         cannot overwrite each other), then keep the cached stats and the daily
         aggregates in step. Returns (old_row, new_row)."""
@@ -10105,7 +10110,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
             raise LookupError("Plan not found.")
         doc_id, idx, _ = found
         ref = self._plan_done_col(account_uid).document(doc_id)
-        when = self._plan_today()
+        when = when or self._plan_today()
 
         @firestore.transactional
         def run(tx):
@@ -10570,7 +10575,8 @@ backup. Groups marked "check" may be separate treatments that just share a price
                 try:
                     _old, new_plan = self._plan_pay(
                         uid, plan_ref, amount, method,
-                        session.get("admin_uid", ""), allow_zero=True)
+                        session.get("admin_uid", ""), allow_zero=True,
+                        when=row["date"] or None)
                 except ValueError as ve:
                     return jsonify({"success": False, "message": str(ve)}), 400
                 except LookupError as le:
@@ -11380,6 +11386,28 @@ backup. Groups marked "check" may be separate treatments that just share a price
             return (not procedure) or n == procedure
         return True
 
+    def _income_entries(self, row):
+        """
+        [(date_str, amount)] for one treatment row: income is counted on the
+        day the money was RECEIVED (row["payments"]), not the day the
+        procedure or plan started. Amounts with no payment log (older rows)
+        stay on the row's date. The total always equals row["paid"].
+        """
+        row_date = str(row.get("date") or "").strip()[:10]
+        left = round(self.safe_float(row.get("paid", 0)), 2)
+        out = []
+        for pay in (row.get("payments") or []):
+            if not isinstance(pay, dict):
+                continue
+            amount = round(min(self.safe_float(pay.get("amount", 0)), left), 2)
+            if amount <= 0:
+                continue
+            out.append((str(pay.get("date") or row_date).strip()[:10], amount))
+            left = round(left - amount, 2)
+        if left:
+            out.append((row_date, left))
+        return out
+
     def _financial_alltime_stats(self, docs=None, proc_filter=None):
         """
         One pass over the cached Done_procedure scan (no extra Firestore
@@ -11421,18 +11449,16 @@ backup. Groups marked "check" may be separate treatments that just share a price
                     outstanding += balance
                     unpaid_count += 1
 
-                date_str = str(p.get("date", "")).strip()
-                if not date_str:
-                    continue
-                try:
-                    proc_date = datetime.fromisoformat(date_str).date()
-                except Exception:
-                    continue
-                if proc_date.year < 2000 or proc_date > today:
-                    continue
-                paid_by_year[proc_date.year] = paid_by_year.get(proc_date.year, 0.0) + paid
-                if earliest is None or proc_date < earliest:
-                    earliest = proc_date
+                for date_str, amount in self._income_entries(p):
+                    try:
+                        paid_on = datetime.fromisoformat(date_str).date()
+                    except Exception:
+                        continue
+                    if paid_on.year < 2000 or paid_on > today:
+                        continue
+                    paid_by_year[paid_on.year] = paid_by_year.get(paid_on.year, 0.0) + amount
+                    if earliest is None or paid_on < earliest:
+                        earliest = paid_on
 
         return {
             "total_paid": total_paid,
@@ -11615,17 +11641,14 @@ backup. Groups marked "check" may be separate treatments that just share a price
                     for p in data.get("procedures", []):
                         if not isinstance(p, dict):
                             continue
-                        date_str = str(p.get("date", "")).strip()
-                        if not date_str:
-                            continue
-                        try:
-                            proc_date = datetime.fromisoformat(date_str).date()
-                        except Exception:
-                            continue
-                        if proc_date.year == year:
-                            paid = self.safe_float(p.get("paid", 0))
-                            income_by_month[proc_date.month] += paid
-                            total_income += paid
+                        for date_str, paid in self._income_entries(p):
+                            try:
+                                paid_on = datetime.fromisoformat(date_str).date()
+                            except Exception:
+                                continue
+                            if paid_on.year == year:
+                                income_by_month[paid_on.month] += paid
+                                total_income += paid
             except Exception as e:
                 print("FINANCIAL CHART DATA ERROR:", e)
                 return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
@@ -11726,11 +11749,10 @@ backup. Groups marked "check" may be separate treatments that just share a price
                 for p in data.get("procedures", []):
                     if not isinstance(p, dict):
                         continue
-                    date_str = str(p.get("date", "")).strip()
-                    if date_str in income_by_date:
-                        paid = self.safe_float(p.get("paid", 0))
-                        income_by_date[date_str] += paid
-                        total_income += paid
+                    for date_str, paid in self._income_entries(p):
+                        if date_str in income_by_date:
+                            income_by_date[date_str] += paid
+                            total_income += paid
         except Exception as e:
             print("FINANCIAL CHART DATA ERROR:", e)
             return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
@@ -12083,31 +12105,16 @@ backup. Groups marked "check" may be separate treatments that just share a price
                     return []
                 blocked_times = set(b.get("blocked_times") or [])
 
-        taken = set()
         try:
-            wanted = self.normalize_dentist_name(dentist_name) if dentist_name else ""
-            docs = (
-                self.db.collection_group("Approve")
-                .where(filter=FieldFilter("appointment_date", ">=", day_str + " 00:00"))
-                .where(filter=FieldFilter("appointment_date", "<=", day_str + " 23:59"))
-                .stream()
-            )
-            for doc in docs:
-                d = doc.to_dict() or {}
-                if str(d.get("status", "")).strip().lower() not in ("accept", "accepted"):
-                    continue
-                if wanted and self.normalize_dentist_name(d.get("DentistName", "")) != wanted:
-                    continue
-                appt = str(d.get("appointment_date", "")).strip()
-                if len(appt) >= 16:
-                    taken.add(appt[11:16])
+            counts = self._slot_counts(day_str)
         except Exception as e:
             print("BRACES OPEN TIMES LOOKUP ERROR:", e)
+            return []
 
         now_ph = datetime.now(PH_TZ)
         slots = []
         for t in self.CLINIC_TIME_SLOTS:
-            if t in blocked_times or t in taken:
+            if t in blocked_times or counts.get(t, 0) >= self.SLOT_CAPACITY:
                 continue
             if day == now_ph.date() and t <= now_ph.strftime("%H:%M"):
                 continue
@@ -12382,6 +12389,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         batch.commit()
         return True, None
 
+    @booking_locked(lambda self: (jsonify({"success": False, "message": self.BOOKING_BUSY_MESSAGE}), 503))
     def braces_proposal_accept(self):
         """Patient accepts the proposed date and picks a time."""
         uid = session.get("uid")
@@ -12409,6 +12417,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
             print("BRACES ACCEPT ERROR:", e)
             return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
 
+    @booking_locked(lambda self: (jsonify({"success": False, "message": self.BOOKING_BUSY_MESSAGE}), 503))
     def braces_proposal_reschedule(self):
         """Patient picks a different date and time; the admin still approves it."""
         uid = session.get("uid")
@@ -12469,6 +12478,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
             print("BRACES REJECT ERROR:", e)
             return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
 
+    @booking_locked(lambda self: "no_slot")
     def _braces_auto_confirm(self, uid, prop):
         """
         Confirm one proposal nobody answered in time: the proposed day (or the
@@ -12949,25 +12959,28 @@ backup. Groups marked "check" may be separate treatments that just share a price
             done_docs = self._get_done_procedures_cached()
             for data in done_docs:
                 for p in data.get("procedures", []):
-                    # Filter by date if a period is selected (not overall)
-                    if start_date is not None:
-                        date_str = str(p.get("date", "")).strip()
-                        if not date_str:
-                            continue
-                        try:
-                            proc_date = datetime.fromisoformat(date_str).date()
-                            if proc_date < start_date or proc_date > end_date:
-                                continue
-                        except ValueError:
-                            continue # Skip invalid dates
-                    
                     name = str(p.get("procedure", "")).strip()
                     if not name:
                         continue
                     key = name.lower()
+
+                    def in_period(value):
+                        if start_date is None:      # overall
+                            return True
+                        try:
+                            day = datetime.fromisoformat(str(value).strip()).date()
+                        except ValueError:
+                            return False
+                        return start_date <= day <= end_date
+
+                    # Count by procedure date, revenue by the day it was paid.
+                    done = in_period(p.get("date", ""))
+                    money = sum(amt for d, amt in self._income_entries(p) if in_period(d))
+                    if not done and not money:
+                        continue
                     display_names.setdefault(key, name)
-                    counts[key] = counts.get(key, 0) + 1
-                    revenue[key] = revenue.get(key, 0) + self.safe_float(p.get("paid", 0))
+                    counts[key] = counts.get(key, 0) + (1 if done else 0)
+                    revenue[key] = revenue.get(key, 0) + money
         except Exception as e:
             print("PROCEDURE CHART DATA ERROR:", e)
             return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
@@ -14202,6 +14215,8 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/patient/decline_appointment", methods=["POST"])(self.patient_decline_appointment)
         self.app.route("/admin/create_appointment", methods=["POST"])(self.admin_create_appointment)
         self.app.route("/get_blocked_slots")(self.get_blocked_slots)
+        self.app.route("/slot_availability")(self.slot_availability)
+        self.app.route("/admin/booked_counts")(self.admin_booked_counts)
         self.app.route("/admin/block_slot", methods=["POST"])(self.admin_block_slot)
         self.app.route("/admin/unblock_slot", methods=["POST"])(self.admin_unblock_slot)
         self.app.route("/admin/block_range", methods=["POST"])(self.admin_block_range)

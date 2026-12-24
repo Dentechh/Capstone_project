@@ -320,11 +320,30 @@ function showSection(sectionId) {
                         return;
                     }
 
-                    window.currentProcedures = procedures;
+                    // Newest visit first. The chart button looks a visit up by its
+                    // position, so the stored list must be in the same order.
+                    window.currentProcedures = procedures.slice().sort(function (x, y) {
+                        return String(y.date || '').localeCompare(String(x.date || ''));
+                    });
 
-                    procedures.forEach(function (p, index) {
+                    renderVisitRows(history, window.currentProcedures, 5);
+                })
+                .catch(function () {
+                    renderVisitHistoryEmpty(
+                        document.getElementById("pd-visit-history"),
+                        'error',
+                        'Could not load visit history. Please try again.'
+                    );
+                    setVisitCount(null);
+                });
+        }
 
-                        history.innerHTML += `
+        /** Visit History rows: the newest `limit` visits, then "Load more". */
+        function renderVisitRows(tbody, visits, limit) {
+            var rows = visits.slice(0, limit).map(function (p, index) {
+                var tooth = String(p.tooth || '-')
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `
         <tr>
             <td>${formatDentistName(p.dentist)}</td>
             <td class="pd-visits__chart">
@@ -336,22 +355,29 @@ function showSection(sectionId) {
                 </button>
             </td>
             <td>${p.date || ""}</td>
+            <td>${tooth}</td>
             <td>${p.procedure || ""}</td>
             <td class="pd-visits__fee">₱${p.paid || 0}</td>
             <td>${formatApptDateTime(p.next_appointment) || ""}</td>
-        </tr>
-    `;
+        </tr>`;
+            }).join('');
 
-                    });
-                })
-                .catch(function () {
-                    renderVisitHistoryEmpty(
-                        document.getElementById("pd-visit-history"),
-                        'error',
-                        'Could not load visit history. Please try again.'
-                    );
-                    setVisitCount(null);
-                });
+            var left = visits.length - limit;
+            if (left > 0) {
+                rows += '<tr><td colspan="7" style="text-align:center">' +
+                    '<button type="button" class="pd-load-more" style="padding:10px 22px;' +
+                    'border:1px solid #c9d6ea;border-radius:10px;background:#fff;color:#0d47a1;' +
+                    'font:600 14px \'Kumbh Sans\',sans-serif;cursor:pointer">' +
+                    'Load more (' + left + ' older)</button></td></tr>';
+            }
+            tbody.innerHTML = rows;
+
+            var more = tbody.querySelector('.pd-load-more');
+            if (more) {
+                more.onclick = function () {
+                    renderVisitRows(tbody, visits, limit + 5);
+                };
+            }
         }
 
         /**
@@ -407,7 +433,7 @@ function showSection(sectionId) {
             // Visit history back to the empty placeholder
             var history = document.getElementById('pd-visit-history');
             if (history) {
-                history.innerHTML = '<tr><td colspan="6">' +
+                history.innerHTML = '<tr><td colspan="7">' +
                     '<div class="pd-empty">' +
                     '<span class="material-symbols-rounded pd-empty__icon" aria-hidden="true">person_search</span>' +
                     '<span class="pd-empty__text">Select a patient to view visit history.</span>' +
@@ -436,7 +462,7 @@ function showSection(sectionId) {
             if (!tbody) return;
             // Static strings only -- no patient data is interpolated into markup.
             tbody.innerHTML =
-                '<tr><td colspan="6">' +
+                '<tr><td colspan="7">' +
                 '<div class="pd-empty">' +
                 '<span class="material-symbols-rounded pd-empty__icon" aria-hidden="true">' + icon + '</span>' +
                 '<span class="pd-empty__text">' + message + '</span>' +

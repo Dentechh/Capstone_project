@@ -265,3 +265,18 @@ body.dark-mode .notif-item.schedule .notif-icon {
     color: #64b5f6;
 }
 body.dark-mode .notif-empty-icon { color: #475569; }
+
+/* ---------- Red badge sits on the rim of the round button, never clipped ---------- */
+.notification-btn { overflow: visible !important; }
+.notification-btn .notif-badge {
+    top: -4px;
+    right: -4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    line-height: 16px;
+    z-index: 2;
+}
+body.dark-mode .notification-btn .notif-badge { border-color: #1e1e1e; }

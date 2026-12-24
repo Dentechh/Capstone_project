@@ -441,3 +441,7 @@ body.dark-mode,body.dark,[data-theme="dark"]{
 .cm-msgs::-webkit-scrollbar-track{background:transparent}
 .cm-msgs::-webkit-scrollbar-thumb{background:var(--cm-line);border-radius:4px}
 .cm-msgs::-webkit-scrollbar-thumb:hover{background:var(--cm-mute)}
+/* ---------- Red badge sits on the rim of the round button, never clipped ---------- */
+#msgBtn{overflow:visible !important}
+#msgBtn .cm-badge{top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border:2px solid #fff;border-radius:999px;line-height:16px;z-index:2}
+body.dark-mode #msgBtn .cm-badge{border-color:#1e1e1e}
