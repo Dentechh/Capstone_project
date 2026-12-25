@@ -425,5 +425,9 @@
         })();
     </script>
 
+    <script>
+        // Remember which section was asked for, so it can open after sign-in.
+        if (location.hash) sessionStorage.setItem('adminSection', location.hash.slice(1));
+    </script>
 </body>
 </html>

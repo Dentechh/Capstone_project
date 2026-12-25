@@ -152,3 +152,119 @@
                 </button>
             </div>
         </div>
+
+        <style>
+        #weeklyClientsGrid .appt-card__actions{display:flex;gap:8px;}
+        #weeklyClientsGrid .appt-card__actions .check-profile-btn{flex:1;}
+        .appt-delete-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;border:0;border-radius:10px;background:#e53935;color:#fff;font:inherit;font-weight:700;cursor:pointer;}
+        .appt-delete-btn:disabled{opacity:.6;cursor:wait;}
+        .del-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,20,45,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:delFade .15s ease;}
+        .del-box{width:100%;max-width:390px;padding:28px 26px 22px;border-radius:20px;background:#fff;color:#1f2937;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:delPop .2s ease;}
+        .del-box__icon{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#fdecea;color:#e53935;}
+        .del-box__icon .material-symbols-rounded{font-size:32px;}
+        .del-box h3{margin:14px 0 6px;font-size:20px;font-weight:800;color:#0b2a5b;}
+        .del-box p{margin:0;font-size:14px;line-height:1.6;color:#64748b;overflow-wrap:anywhere;}
+        .del-box__actions{display:flex;gap:10px;margin-top:22px;}
+        .del-box__actions button{flex:1;padding:12px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;}
+        .del-box__cancel{border:1px solid #cfd8e6;background:#fff;color:#0d47a1;}
+        .del-box__ok{border:1px solid #e53935;background:#e53935;color:#fff;}
+        .del-box__actions button:focus-visible{outline:3px solid rgba(13,71,161,.4);outline-offset:2px;}
+        body.dark-mode .del-box{background:#18233a;color:#f1f5f9;}
+        body.dark-mode .del-box h3{color:#f1f5f9;}
+        body.dark-mode .del-box p{color:#a5b4c8;}
+        body.dark-mode .del-box__cancel{background:#18233a;border-color:#334155;color:#90caf9;}
+        @keyframes delFade{from{opacity:0;}}
+        @keyframes delPop{from{opacity:0;transform:scale(.92);}}
+        @media (prefers-reduced-motion:reduce){.del-overlay,.del-box{animation:none;}}
+        </style>
+        <script>
+        /* Delete button on every Accepted Patients card (including Load More). */
+        (function () {
+            var grid = document.getElementById('weeklyClientsGrid');
+            if (!grid) return;
+
+            function notify(message, type) {
+                if (window.showToast) showToast(message, type, 4500); else alert(message);
+            }
+
+            function askDelete(name, onYes) {
+                var overlay = document.createElement('div');
+                overlay.className = 'del-overlay';
+                overlay.innerHTML =
+                    '<div class="del-box" role="alertdialog" aria-modal="true" aria-labelledby="delTitle" aria-describedby="delText">' +
+                    '<span class="del-box__icon"><span class="material-symbols-rounded" aria-hidden="true">delete</span></span>' +
+                    '<h3 id="delTitle">Delete appointment?</h3>' +
+                    '<p id="delText">This removes the accepted appointment of <strong></strong>.</p>' +
+                    '<div class="del-box__actions">' +
+                    '<button type="button" class="del-box__cancel">Cancel</button>' +
+                    '<button type="button" class="del-box__ok">Yes, delete</button></div></div>';
+                overlay.querySelector('strong').textContent = name;
+
+                function close() {
+                    document.removeEventListener('keydown', onKey);
+                    overlay.remove();
+                }
+                function onKey(e) {
+                    if (e.key === 'Escape') close();
+                    if (e.key === 'Tab') {      // keep the keyboard inside the box
+                        e.preventDefault();
+                        var buttons = overlay.querySelectorAll('button');
+                        buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
+                    }
+                }
+                overlay.addEventListener('click', function (e) {
+                    if (e.target === overlay || e.target.closest('.del-box__cancel')) close();
+                    else if (e.target.closest('.del-box__ok')) { close(); onYes(); }
+                });
+                document.addEventListener('keydown', onKey);
+                document.body.appendChild(overlay);
+                overlay.querySelector('.del-box__cancel').focus();
+            }
+
+            function addButtons() {
+                grid.querySelectorAll('.appt-card__actions').forEach(function (actions) {
+                    if (actions.querySelector('.appt-delete-btn')) return;
+                    var info = actions.querySelector('.check-profile-btn');
+                    if (!info) return;
+                    var button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'appt-delete-btn';
+                    button.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">delete</span> Delete';
+                    actions.appendChild(button);
+                });
+            }
+
+            grid.addEventListener('click', function (event) {
+                var button = event.target.closest('.appt-delete-btn');
+                if (!button) return;
+                var card = button.closest('.patient-card');
+                var info = card.querySelector('.check-profile-btn');
+                var name = card.getAttribute('data-name') || 'this patient';
+                askDelete(name, function () {
+                button.disabled = true;
+                var data = new FormData();
+                data.append('uid', info.getAttribute('data-uid') || '');
+                data.append('appointment_id', info.getAttribute('data-Patient_unq_id') || '');
+                fetch('/admin/delete_accepted', {
+                    method: 'POST',
+                    body: data,
+                    headers: { 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content,
+                               'X-Requested-With': 'XMLHttpRequest' }
+                })
+                    .then(function (res) { return res.json(); })
+                    .then(function (out) {
+                        if (!out.success) throw new Error(out.message);
+                        card.remove();
+                        notify(out.message, 'success');
+                    })
+                    .catch(function (error) {
+                        button.disabled = false;
+                        notify(error.message || 'Could not delete. Please try again.', 'error');
+                    });
+                });
+            });
+
+            new MutationObserver(addButtons).observe(grid, { childList: true, subtree: true });
+            addButtons();
+        })();
+        </script>

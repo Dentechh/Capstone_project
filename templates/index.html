@@ -2770,5 +2770,44 @@ function respondPatientMatch(confirmed) {
 
 <script src="{{ url_for('static', filename='js/dentech-credit.js') }}?v=1" defer></script>
 <script src="{{ url_for('static', filename='js/slot-limit.js') }}?v=4" defer></script>
+{% if is_staff %}
+<script>
+/* Staff shortcut: first item in the profile menu, styled like "Profile". */
+window.addEventListener('DOMContentLoaded', function () {
+    var menu = document.getElementById('profileDropdown');
+    if (!menu) return;
+
+    // Show the staff role instead of "Patient" / "Patient Account".
+    var role = {developer: 'Developer', dentist: 'Dentist'}[{{ staff_role|tojson }}] || 'Admin';
+    var area = menu.closest('header, nav') || menu.parentNode;
+    var walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+        var label = node.nodeValue.trim().toLowerCase();
+        if (label === 'patient') node.nodeValue = role;
+        else if (label === 'patient account') node.nodeValue = role + ' Account';
+    }
+
+    var first = menu.querySelector('a[href*="patient-profile"]') || menu.querySelector('a');
+    var link = first ? first.cloneNode(true) : document.createElement('a');
+    link.removeAttribute('id');
+    link.removeAttribute('onclick');
+    link.removeAttribute('aria-current');
+    link.classList.remove('active');
+    link.href = '/admin_dashboard';
+
+    var icon = link.querySelector('.material-symbols-rounded');
+    link.textContent = '';
+    if (icon) {
+        icon.textContent = 'space_dashboard';
+        link.appendChild(icon);
+    }
+    link.appendChild(document.createTextNode(' Admin Dashboard'));
+
+    if (first) first.parentNode.insertBefore(link, first);
+    else menu.appendChild(link);
+});
+</script>
+{% endif %}
 </body>
 </html>

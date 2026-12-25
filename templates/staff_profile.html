@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{{ staff_role|title }} Profile | Capizona Dental</title>
+        <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo_lightMode.png') }}?v=2">
+        <link href="https://fonts.googleapis.com/css2?family=Kumbh+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+        <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+    <!-- Prevent icon FOUC: hide material-symbols until the web font loads -->
+    <style>
+        .material-symbols-rounded { visibility: hidden !important; }
+        html.fonts-loaded .material-symbols-rounded { visibility: visible !important; }
+    </style>
+    <script>
+        (function () {
+            function reveal() {
+                document.documentElement.classList.add('fonts-loaded');
+            }
+            function wait() {
+                if (document.fonts && typeof document.fonts.load === 'function') {
+                    document.fonts.load('1em "Material Symbols Rounded"').then(reveal).catch(reveal);
+                } else if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(reveal).catch(reveal);
+                } else {
+                    reveal();
+                }
+            }
+            wait();
+            setTimeout(reveal, 4000);
+        })();
+    </script>
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/flatpickr.min.css') }}">
+        <script src="https://accounts.google.com/gsi/client" async defer></script>
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/index-s.css') }}">
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/patient-profile.css') }}?v=3">
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/appointment-modal.css') }}?v=1">
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/dentech-credit.css') }}?v=1">
+</head>
+    <body>
+
+<div class="toast-container" id="toast-container"></div>
+
+{% with messages = get_flashed_messages(with_categories=True) %}
+    {% if messages %}
+    <div id="patient-flashes-data" 
+         data-flashes='{{ messages | tojson }}'
+         style="display: none;"></div>
+    {% endif %}
+{% endwith %}
+
+<script src="{{ url_for('static', filename='js/patient-toast.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/heartbeat.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/flatpickr.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/appointments-helpers.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dentist-options.js') }}?v=1"></script>
+
+{% set active_page = 'profile' %}
+{% include '_patient_header.html' %}
+
+    <div class="container">
+            <div class="profile-back-row">
+                <a href="/" class="btn-back">
+                    <span class="material-symbols-rounded btn-back__icon" aria-hidden="true">arrow_back</span>
+                    <span class="btn-back__label">Back to Home</span>
+                </a>
+            </div>
+            <div class="pt-top">
+            <div class="profile-card">
+
+            <div class="profile-left">
+                <label for="profilePicInput" class="avatar-wrap avatar-clickable" title="Update avatar" aria-label="Update avatar">
+                    <img src="{% if user.get('profile_pic') %}{{ user.get('profile_pic') }}{% else %}https://ui-avatars.com/api/?name={{ name }}&background=eeb455&color=fff&size=200{% endif %}" class="main-avatar" id="profileAvatar" alt="User" referrerpolicy="no-referrer">
+                    <span class="avatar-edit-btn" aria-hidden="true">
+                        <span class="material-symbols-rounded">photo_camera</span>
+                    </span>
+                </label>
+                <input type="file" id="profilePicInput" accept="image/png, image/jpeg, image/gif" style="display: none;">
+            </div>
+
+                <div class="profile-right">
+                    <h2 class="profile-name">{{ user.get('firstname', name) }} {% if user.get('lastname') %}{{ user.get('lastname') }}{% endif %}</h2>
+
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <label>First Name</label>
+                            <p>{{ user.get('firstname', name) }}</p>
+                        </div>
+
+                        <div class="info-item">
+                            <label>Middle Name</label>
+                            <p>{{ user.get('middlename') or 'Not set' }}</p>
+                        </div>
+
+                        <div class="info-item">
+                            <label>Last Name</label>
+                            <p>{{ user.get('lastname', 'Not set') }}</p>
+                        </div>
+
+                        <div class="info-item">
+                            <label>Sex</label>
+                            <p>{{ user.get('sex') or 'Not set' }}</p>
+                        </div>
+
+                        <div class="info-item">
+                            <label>Phone Number</label>
+                            <p>{{ user.get('contact_number', 'Not set') }}</p>
+                        </div>
+
+                        <div class="info-item">
+                            <label>Email Address</label>
+                            <p>{{ user.get('email', 'N/A') }}</p>
+                        </div>
+
+                        <div class="info-item">
+                            <label>Age</label>
+                            <p>{% if user.get('age') is not none %}{{ user.get('age') }}{% else %}Not set{% endif %}</p>
+                        </div>
+
+                        <div class="info-item">
+                            <label>Birthday</label>
+                            <p>{% if user.get('birthday') %}{{ user.get('birthday') }}{% else %}Not set{% endif %}</p>
+                        </div>
+
+                        <div class="info-item" style="grid-column: 1 / -1;">
+                            <label>Civil Status</label>
+                            <p>{{ user.get('civil_status') or 'Not set' }}</p>
+                        </div>
+                    </div>
+
+                    <button onclick="openUpdateModal()" class="btn-edit-trigger btn-edit-trigger--profile profile-update-btn">
+                        <span class="material-symbols-rounded" aria-hidden="true">edit</span>
+                        Update Profile
+                    </button>
+                </div>
+            </div>
+
+            <style>
+                /* Buttons inside the workspace panels. */
+                                .staff-side .staff-btn{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:12px 20px;border-radius:12px;background:#0d47a1;color:#fff;font-weight:700;text-decoration:none;}
+                .staff-side .staff-btn:hover{filter:brightness(1.1);}
+                .staff-side .pt-stat-a{overflow-wrap:anywhere;}
+                /* Both columns end at the same height. */
+                @media (min-width:992px){
+                    .pt-top{align-items:stretch !important;}
+                    .pt-top > .profile-card{align-self:stretch !important;height:auto !important;margin-bottom:0 !important;display:flex !important;flex-direction:column !important;}
+                    .pt-top > .profile-card .profile-right{flex:1;display:flex;flex-direction:column;}
+                    .pt-top > .profile-card .profile-update-btn{margin-top:auto !important;align-self:center;}
+                    .pt-top > .staff-side{align-self:stretch !important;display:flex !important;flex-direction:column;margin-bottom:0 !important;}
+                    .staff-side > section:last-child{flex:1;margin-bottom:0 !important;}
+                }
+                .staff-side .staff-link{text-decoration:none;}
+                .staff-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px;}
+                .staff-tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;color:#0d47a1;font-weight:700;font-size:13px;text-align:center;text-decoration:none;}
+                .staff-tile:hover{border-color:#0d47a1;}
+                .staff-tile .material-symbols-rounded{font-size:28px;}
+                body.dark-mode .staff-tile{background:#1e293b;border-color:#334155;color:#90caf9;}
+            </style>
+            <div class="pt-side staff-side">
+                <section class="pt-panel" aria-label="Today at a glance">
+                    <span class="pt-panel-label">
+                        <span class="material-symbols-rounded" aria-hidden="true">today</span>
+                        Today at a Glance
+                    </span>
+                    {% if today_summary %}
+                    <div class="pt-stats">
+                        <a class="pt-stat staff-link" href="/admin_dashboard#WeeklyClients"><span class="pt-stat-q">Accepted for today</span><span class="pt-stat-a">{{ today_summary.today }}</span></a>
+                        <a class="pt-stat staff-link" href="/admin_dashboard#appointments"><span class="pt-stat-q">Pending requests</span><span class="pt-stat-a">{{ today_summary.pending }}</span></a>
+                    </div>
+                    {% else %}
+                    <a class="staff-btn" href="/admin_dashboard">
+                        <span class="material-symbols-rounded" aria-hidden="true">lock</span>
+                        Sign in to view today’s summary
+                    </a>
+                    {% endif %}
+                </section>
+                <section class="pt-panel pt-summary" aria-label="Clinic workspace">
+                    <span class="pt-panel-label">
+                        <span class="material-symbols-rounded" aria-hidden="true">badge</span>
+                        {{ staff_role|title }} Workspace
+                    </span>
+                    <div class="pt-stats">
+                        <div class="pt-stat"><span class="pt-stat-q">Role</span><span class="pt-stat-a">{{ 'Administrator' if staff_role == 'admin' else staff_role|title }}</span></div>
+                        <div class="pt-stat"><span class="pt-stat-q">Clinic</span><span class="pt-stat-a">Capizonda Dental Clinic</span></div>
+                    </div>
+                    <a class="staff-btn" href="/admin_dashboard">
+                        <span class="material-symbols-rounded" aria-hidden="true">space_dashboard</span>
+                        Open Admin Dashboard
+                    </a>
+                </section>
+                <section class="pt-panel" aria-label="Quick shortcuts">
+                    <span class="pt-panel-label">
+                        <span class="material-symbols-rounded" aria-hidden="true">bolt</span>
+                        Quick Shortcuts
+                    </span>
+                    <div class="staff-tiles">
+                        {% for section, icon, label in [
+                            ('appointments', 'event_note', 'Appointments'),
+                            ('doctorscalendar', 'calendar_month', 'Doctors Calendar'),
+                            ('reminders', 'notifications_active', 'Reminders'),
+                            ('messages', 'forum', 'Messages'),
+                            ('patientsdata', 'file_save', 'Patients Data'),
+                            ('financialreports', 'monitoring', 'Financial Reports')] %}
+                        <a class="staff-tile" href="/admin_dashboard#{{ section }}">
+                            <span class="material-symbols-rounded" aria-hidden="true">{{ icon }}</span>
+                            {{ label }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </section>
+                <section class="pt-panel" aria-label="Clinic patient records">
+                    <span class="pt-panel-label">
+                        <span class="material-symbols-rounded" aria-hidden="true">folder_shared</span>
+                        Clinic Patient Records
+                    </span>
+                    <a class="staff-btn" href="/admin_dashboard#mypatients">
+                        <span class="material-symbols-rounded" aria-hidden="true">groups</span>
+                        View all patient records
+                    </a>
+                </section>
+            </div>
+                        </div>
+        </div>
+
+<div class="modal" id="updateModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div class="modal-panel-head">
+                <span class="material-symbols-rounded modal-panel-head__icon" aria-hidden="true">manage_accounts</span>
+                <h2>Update Profile</h2>
+            </div>
+            <button class="close" onclick="closeUpdateModal()" aria-label="Close">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form class="modal-form" action="/update-profile" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+
+    <div class="info-item">
+        <label>First Name</label>
+        <input type="text"
+                name="new_firstname"
+                value="{% if user.get('provider') == 'google' %}{{ user.get('name', '').split()[0] }}{% else %}{{ user.get('firstname', '') }}{% endif %}"
+                placeholder="Enter your first name"
+                required>
+    </div>
+
+    <div class="info-item">
+        <label>Middle Name</label>
+        <input type="text"
+                name="new_middlename"
+                maxlength="60"
+                value="{{ user.get('middlename', '') }}"
+                placeholder="Enter your middle name">
+    </div>
+
+    <div class="info-item">
+        <label>Last Name</label>
+        <input type="text"
+                name="new_lastname"
+                value="{% if user.get('provider') == 'google' %}{% set name_parts = user.get('name', '').split() %}{% if name_parts|length > 1 %}{{ name_parts[1:]|join(' ') }}{% endif %}{% else %}{{ user.get('lastname', '') }}{% endif %}"
+                placeholder="Enter your last name">
+    </div>
+
+    <div class="info-item">
+        <label>Sex</label>
+        {% set _sex = (user.get('sex') or '')|lower %}
+        <div class="pt-det-select modal-custom-select">
+            <input type="hidden" name="new_sex" id="updSex" value="{% if _sex == 'male' %}Male{% elif _sex == 'female' %}Female{% else %}{{ user.get('sex', '') }}{% endif %}">
+            <button type="button" class="pt-det-input pt-det-trigger" data-placeholder="Select sex">
+                {% if _sex == 'male' %}Male{% elif _sex == 'female' %}Female{% elif user.get('sex') %}{{ user.get('sex') }}{% else %}Select sex{% endif %}
+            </button>
+            <ul class="pt-det-menu" role="listbox">
+                <li class="pt-det-option" data-value="">Select sex</li>
+                <li class="pt-det-option" data-value="Male">Male</li>
+                <li class="pt-det-option" data-value="Female">Female</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="info-item">
+        <label>Phone Number</label>
+        <input type="text"
+                name="new_phone"
+                value="{{ user.get('contact_number', '') }}"
+                placeholder="+63 9XX XXX XXXX">
+    </div>
+
+    <div class="info-item">
+        <label>Birthday</label>
+        <input type="date"
+                name="new_birthday"
+                id="updBirthday"
+                value="{{ user.get('birthday', '') }}">
+    </div>
+
+    <div class="info-item">
+        <label>Age</label>
+        <input type="text"
+                id="updAge"
+                value="{% if user.get('age') is not none %}{{ user.get('age') }}{% endif %}"
+                placeholder="Set from birthday"
+                readonly>
+    </div>
+
+    <div class="info-item">
+        <label>Civil Status</label>
+        {% set _civil = (user.get('civil_status') or '')|lower %}
+        <div class="pt-det-select modal-custom-select">
+            <input type="hidden" name="new_civil_status" id="updCivil" value="{{ user.get('civil_status', '') }}">
+            <button type="button" class="pt-det-input pt-det-trigger" data-placeholder="Select civil status">
+                {% if user.get('civil_status') %}{{ user.get('civil_status') }}{% else %}Select civil status{% endif %}
+            </button>
+            <ul class="pt-det-menu" role="listbox">
+                <li class="pt-det-option" data-value="">Select civil status</li>
+                {% for cs in ['Single', 'Married', 'Widowed', 'Separated', 'Divorced'] %}
+                <li class="pt-det-option" data-value="{{ cs }}" {% if _civil == cs|lower %}class="pt-det-option is-selected"{% endif %}>{{ cs }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <button type="submit" class="btn-primary modal-action-btn">
+        <span class="material-symbols-rounded" aria-hidden="true">save</span>
+        Save Changes
+    </button>
+    <button type="button" onclick="closeUpdateModal()" class="btn-secondary modal-action-btn">
+        <span class="material-symbols-rounded" aria-hidden="true">close</span>
+        Cancel
+    </button>
+
+</form>
+    </div>
+</div>
+</div>
+
+
+    <script>
+        const modal = document.getElementById('updateModal');
+        function openUpdateModal() {
+            modal.style.display = 'flex';
+            modal.classList.add("show");
+        }
+        function closeUpdateModal() {
+            modal.style.display = 'none';
+            modal.classList.remove("show");
+        }
+
+        // Age follows the birthday: pick a date and the age updates right away.
+        (function () {
+            const bd = document.getElementById('updBirthday');
+            const ageEl = document.getElementById('updAge');
+            if (!bd || !ageEl) return;
+            const t = new Date();
+            bd.max = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+            function updateAgeFromValue(val) {
+                const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+                if (!m) { ageEl.value = ''; return; }
+                const now = new Date();
+                let age = now.getFullYear() - Number(m[1]);
+                if ((now.getMonth() + 1) * 100 + now.getDate() < Number(m[2]) * 100 + Number(m[3])) age--;
+                ageEl.value = age >= 0 ? age : '';
+            }
+            bd.addEventListener('input', function () {
+                updateAgeFromValue(bd.value);
+            });
+            if (typeof flatpickr === 'function') {
+                flatpickr(bd, {
+                    dateFormat: 'Y-m-d',
+                    altInput: true,
+                    altFormat: 'F j, Y',
+                    altInputClass: 'adm-date-alt',
+                    className: 'adm-datepicker',
+                    allowInput: false,
+                    maxDate: 'today',
+                    onChange: function (selectedDates, dateStr) {
+                        bd.value = dateStr;
+                        updateAgeFromValue(dateStr);
+                    }
+                });
+                if (bd._flatpickr) {
+                    bd.style.display = 'none';
+                }
+            }
+        })();
+
+        document.getElementById('profilePicInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('profile_pic', file);
+
+            fetch('/upload_profile_pic', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token() }}'
+                },
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const newSrc = data.profile_pic_url + '?t=' + new Date().getTime();
+                    document.getElementById('profileAvatar').src = newSrc;
+                    document.getElementById('navProfilePic').src = newSrc;
+                    showToast('Profile picture updated successfully!');
+                } else {
+                    showToast(data.message || 'Failed to upload profile picture');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                showToast('Failed to upload profile picture');
+            });
+        });
+
+        document.addEventListener('click', function () {
+            document.querySelectorAll('.pt-det-menu').forEach(function (m) { m.hidden = true; });
+            document.querySelectorAll('.pt-det-trigger').forEach(function (t) {
+                t.classList.remove('is-open');
+                t.setAttribute('aria-expanded', 'false');
+            });
+        });
+
+        document.querySelectorAll('.modal-custom-select').forEach(function (wrap) {
+            var trigger = wrap.querySelector('.pt-det-trigger');
+            var menu = wrap.querySelector('.pt-det-menu');
+            var hidden = wrap.querySelector('input[type="hidden"]');
+            if (!trigger || !menu || !hidden) return;
+            if (!hidden.value) trigger.classList.add('is-placeholder');
+            trigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var willOpen = menu.hidden;
+                document.querySelectorAll('.pt-det-menu').forEach(function (m) { m.hidden = true; });
+                document.querySelectorAll('.pt-det-trigger').forEach(function (t) {
+                    t.classList.remove('is-open');
+                    t.setAttribute('aria-expanded', 'false');
+                });
+                menu.hidden = !willOpen;
+                trigger.classList.toggle('is-open', willOpen);
+                trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            });
+            menu.addEventListener('click', function (e) {
+                var li = e.target.closest ? e.target.closest('.pt-det-option') : null;
+                if (!li) return;
+                e.stopPropagation();
+                hidden.value = li.dataset.value;
+                trigger.textContent = li.textContent;
+                trigger.classList.toggle('is-placeholder', !li.dataset.value);
+                menu.querySelectorAll('.pt-det-option').forEach(function (o) { o.classList.remove('is-selected'); });
+                li.classList.add('is-selected');
+                menu.hidden = true;
+                trigger.classList.remove('is-open');
+                trigger.setAttribute('aria-expanded', 'false');
+            });
+        });
+
+        function validatePasswords() {
+            const pass = document.getElementById('new_password');
+            const confirm = document.getElementById('confirm_password');
+            
+            if (pass && pass.value !== "" && pass.value !== confirm.value) {
+                showToast("Passwords do not match!");
+                return false;
+            }
+            return true;
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+             const dropBtn = document.getElementById('servicesDropdownBtn');
+             const dropMenu = document.getElementById('servicesDropdownMenu');
+
+             dropBtn.addEventListener('click', function(e) {
+                 e.stopPropagation();
+                 dropMenu.classList.toggle('show');
+                 this.classList.toggle('active-link');
+             });
+
+             window.addEventListener('click', function(e) {
+                 if (!dropMenu.contains(e.target) && !dropBtn.contains(e.target)) {
+                     dropMenu.classList.remove('show');
+                     dropBtn.classList.remove('active-link');
+                 }
+             });
+
+             const dropdownTrigger = document.getElementById('profileDropdownTrigger');
+             const dropdownMenu = document.getElementById('profileDropdown');
+
+             if(dropdownTrigger && dropdownMenu) {
+                 dropdownTrigger.onclick = (e) => {
+                     e.stopPropagation();
+                     dropdownMenu.classList.toggle('show');
+                 };
+             }
+
+             window.addEventListener('click', function(e) {
+                 if (dropdownMenu && !dropdownMenu.contains(e.target) && !dropdownTrigger.contains(e.target)) {
+                     dropdownMenu.classList.remove('show');
+                 }
+             });
+         });
+
+        // Hamburger menu toggle
+        const hamburger = document.getElementById('hamburger');
+        const navLinks = document.getElementById('navLinks');
+
+        if (hamburger && navLinks) {
+            hamburger.addEventListener('click', () => {
+                hamburger.classList.toggle('active');
+                navLinks.classList.toggle('active');
+            });
+        }
+
+        const themeToggle = document.getElementById('themeToggle');
+        const body = document.body;
+
+        const savedTheme = localStorage.getItem('theme');
+        if (savedTheme === 'dark') {
+            body.classList.add('dark-mode');
+        }
+
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => {
+                body.classList.toggle('dark-mode');
+                const isDark = body.classList.contains('dark-mode');
+                localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            });
+        }
+    </script>
+{% if is_staff %}
+<script>
+/* Staff shortcut: first item in the profile menu, styled like "Profile". */
+window.addEventListener('DOMContentLoaded', function () {
+    var menu = document.getElementById('profileDropdown');
+    if (!menu) return;
+
+    // Show the staff role instead of "Patient" / "Patient Account".
+    var role = {developer: 'Developer', dentist: 'Dentist'}[{{ staff_role|tojson }}] || 'Admin';
+    var area = menu.closest('header, nav') || menu.parentNode;
+    var walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+        var label = node.nodeValue.trim().toLowerCase();
+        if (label === 'patient') node.nodeValue = role;
+        else if (label === 'patient account') node.nodeValue = role + ' Account';
+    }
+
+});
+</script>
+{% endif %}
+</body>
+</html>

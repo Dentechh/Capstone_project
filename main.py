@@ -2763,6 +2763,18 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             return {"google_client_id": self.CLIENT_ID}
 
         @self.app.context_processor
+        def inject_is_staff():
+            # Only decides whether to SHOW the Admin Dashboard shortcut.
+            # The dashboard itself still requires the admin sign-in.
+            # Requires a homepage login (uid) with a staff email.
+            # An admin session on its own does not count.
+            email = str(session.get("email") or "").strip().lower()
+            staff = self.ADMIN_EMAILS | self.DEVELOPER_EMAILS | self.DENTIST_EMAILS
+            is_staff = bool(session.get("uid")) and email in staff
+            return {"is_staff": is_staff,
+                    "staff_role": self.role_for_email(email) if is_staff else ""}
+
+        @self.app.context_processor
         def inject_firebase_config():
             return {"firebase_config": {
                 "apiKey": os.getenv("FIREBASE_API_KEY"),
@@ -3002,6 +3014,7 @@ setTimeout(go,3000);})();
         "/admin/patient_docx": ("patients", "Downloaded a patient's data document"),
         "/save_dental_record": ("patients", "Saved a dental record"),
         "/admin/assign_dentist": ("appointments", "Assigned a dentist"),
+        "/admin/delete_accepted": ("appointments", "Deleted an accepted appointment"),
         "/approve": ("appointments", "Responded to an appointment"),
         "/admin/create_appointment": ("appointments", "Created an appointment"),
         "/admin/reschedule_appointment": ("appointments", "Rescheduled an appointment"),
@@ -6576,7 +6589,28 @@ setTimeout(go,3000);})();
                     user_data.get("id", ""), user_data
                 )
         
-        return render_template("patient-profile.html", name=name, user=user_data)
+        # Staff get their own page; "?view=patient" opens their patient records.
+        staff = self.ADMIN_EMAILS | self.DEVELOPER_EMAILS | self.DENTIST_EMAILS
+        page = "patient-profile.html"
+        if str(email or "").strip().lower() in staff and request.args.get("view") != "patient":
+            page = "staff_profile.html"
+        # Clinic numbers only while the ADMIN sign-in is active (idle and revoked
+        # sessions are already cleared by refresh_session before we get here).
+        today_summary = None
+        if page == "staff_profile.html" and self._is_admin():
+            try:
+                today = datetime.now(PH_TZ).date().isoformat()
+                today_summary = {
+                    "today": sum(
+                        1 for doc_id, _owner, row in self._get_approve_snapshot_cached()
+                        if doc_id != "next_visit"
+                        and str(row.get("appointment_date") or "").strip()[:10] == today),
+                    "pending": len(self._get_appointments_snapshot_cached()),
+                }
+            except Exception as e:
+                print("STAFF PROFILE SUMMARY ERROR:", e)
+        return render_template(page, name=name, user=user_data,
+                               today_summary=today_summary)
     
     
     
@@ -7069,6 +7103,39 @@ setTimeout(go,3000);})();
             "next_cursor": next_cursor
         })
 
+
+    def admin_delete_accepted(self):
+        """Remove one accepted appointment. A copy is kept in "DeletedApprove"."""
+        if not session.get('admin_logged_in'):
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+
+        uid = request.form.get("uid", "").strip()
+        appointment_id = request.form.get("appointment_id", "").strip()
+        if (not uid or not appointment_id or "/" in uid or "/" in appointment_id
+                or appointment_id == "next_visit"):
+            return jsonify({"success": False, "message": "Invalid appointment."}), 400
+
+        try:
+            account = self.db.collection(self.Customer_Account).document(uid)
+            doc = account.collection("Approve").document(appointment_id).get()
+            if not doc.exists:
+                found = account.collection("Approve").where(
+                    filter=FieldFilter("Patient_unq_id", "==", appointment_id)).limit(1).get()
+                doc = found[0] if found else None
+            if doc is None or not doc.exists or doc.id == "next_visit":
+                return jsonify({"success": False, "message": "Appointment not found."}), 404
+
+            backup = dict(doc.to_dict() or {})
+            backup["deleted_at"] = datetime.now(UTC).isoformat()
+            backup["deleted_by"] = session.get('admin_uid', '')
+            batch = self.db.batch()
+            batch.set(account.collection("DeletedApprove").document(doc.id), backup)
+            batch.delete(doc.reference)
+            batch.commit()
+            return jsonify({"success": True, "message": "Accepted appointment deleted."})
+        except Exception as e:
+            print("DELETE ACCEPTED ERROR:", e)
+            return jsonify({"success": False, "message": "Something went wrong."}), 500
 
     def admin_assign_dentist(self):
         """
@@ -14196,6 +14263,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/admin/appointments_page")(self.admin_appointments_page)
         self.app.route("/admin/approved_page")(self.admin_approved_page)
         self.app.route("/admin/assign_dentist", methods=["POST"])(self.admin_assign_dentist)
+        self.app.route("/admin/delete_accepted", methods=["POST"])(self.admin_delete_accepted)
         self.app.route("/admin/patient_avatar", methods=["POST"])(self.admin_patient_avatar)
         self.app.route("/admin/manageable_accounts_page")(self.admin_manageable_accounts_page)
         self.app.route("/admin/user_management_page")(self.admin_user_management_page)

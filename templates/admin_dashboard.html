@@ -177,6 +177,25 @@
 
 <script src="{{ url_for('static', filename='js/slot-limit.js') }}?v=5" defer></script>
 <script src="{{ url_for('static', filename='js/sidebar-alerts.js') }}?v=2" defer></script>
+    <!-- Switch to the profile page or the public homepage -->
+    {% set role_name = {'dentist': 'Dentist', 'developer': 'Developer'}.get(session.get('admin_role'), 'Admin') %}
+    <div style="position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;gap:8px;">
+        <a href="/patient-profile" style="padding:11px 18px;border-radius:999px;background:#0d47a1;color:#fff;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 6px 16px rgba(0,0,0,.25);"
+           {% if not is_staff %}onclick="event.preventDefault(); showToast('Log in on the homepage with your staff email first, then open your profile.', 'error', 5000);"{% endif %}>{{ role_name }} Profile</a>
+        <a href="/" title="Go to the clinic homepage" style="padding:11px 18px;border-radius:999px;background:#0d47a1;color:#fff;font-weight:700;font-size:13px;text-decoration:none;box-shadow:0 6px 16px rgba(0,0,0,.25);">&#8962; Homepage</a>
+    </div>
+<script>
+/* Open the section named in the link, e.g. /admin_dashboard#mypatients */
+window.addEventListener('load', function () {
+    var name = location.hash.slice(1) || sessionStorage.getItem('adminSection');
+    sessionStorage.removeItem('adminSection');
+    if (!name || !/^[a-z]+$/i.test(name)) return;
+    setTimeout(function () {
+        var item = document.getElementById('nav-' + name);
+        if (item) item.click();
+    }, 100);
+});
+</script>
 </body>
 
 </html>
