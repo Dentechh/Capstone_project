@@ -282,7 +282,8 @@
                 const ySel = document.getElementById('closureYearSel');
                 const m = Number(mSel && mSel.value);
                 const y = Number(ySel && ySel.value);
-                return (m >= 1 && m <= 12 && y) ? { year: y, month: m } : null;
+                // Month 0 is "Overall": the whole selected year.
+                return (mSel && mSel.value !== '' && m >= 0 && m <= 12 && y) ? { year: y, month: m } : null;
             }
 
             function drawClosureChart(months) {
@@ -412,14 +413,18 @@
                 const sel = selectedClosureMonth();
                 if (!sel || !closure.data || sel.year !== closure.year) return;
                 const months = closure.data.months;
-                const cur = months[sel.month - 1];
-
-                document.getElementById('statClosed').textContent = cur.closed;
-                document.getElementById('statOpen').textContent = cur.elapsed ? Math.max(0, cur.elapsed - cur.closed) : '\u2013';
-                document.getElementById('statPartial').textContent = cur.partial;
-                document.getElementById('statScheduled').textContent = cur.scheduled;
-
                 const sum = k => months.reduce((t, m) => t + m[k], 0);
+                const overall = sel.month === 0;
+                const cur = overall ? null : months[sel.month - 1];
+                // Open days only count days that have already passed.
+                const picked = overall ? months : [cur];
+                const open = picked.reduce((t, m) => t + (m.elapsed ? Math.max(0, m.elapsed - m.closed) : 0), 0);
+
+                document.getElementById('statClosed').textContent = overall ? sum('closed') : cur.closed;
+                document.getElementById('statOpen').textContent = picked.some(m => m.elapsed) ? open : '\u2013';
+                document.getElementById('statPartial').textContent = overall ? sum('partial') : cur.partial;
+                document.getElementById('statScheduled').textContent = overall ? sum('scheduled') : cur.scheduled;
+
                 document.getElementById('closureYearLine').textContent =
                     closure.year + ': ' + sum('closed') + ' closed day' + (sum('closed') === 1 ? '' : 's') +
                     ', ' + sum('partial') + ' partial day' + (sum('partial') === 1 ? '' : 's') +
@@ -427,11 +432,11 @@
 
                 drawClosureChart(months);
 
-                const prefix = sel.year + '-' + pad(sel.month);
+                const prefix = sel.year + '-' + (overall ? '' : pad(sel.month));
                 const rows = closure.data.entries.filter(e => e.date.indexOf(prefix) === 0);
                 const list = document.getElementById('closureList');
                 if (!rows.length) {
-                    list.innerHTML = '<div class="dc-empty">No closures in ' + MONTH_NAMES[sel.month - 1] + ' ' + sel.year + '.</div>';
+                    list.innerHTML = '<div class="dc-empty">No closures in ' + (overall ? '' : MONTH_NAMES[sel.month - 1] + ' ') + sel.year + '.</div>';
                     return;
                 }
                 // Count full-day closures by reason (same text, ignoring capitals/spacing, counts together).
@@ -469,8 +474,12 @@
                 const thisYear = now.getFullYear();
                 const thisMonth = now.getMonth() + 1;
 
-                // Month dropdown: January..December, current month first.
+                // Month dropdown: Overall, then January..December; the current month is selected.
                 monthSel.innerHTML = '';
+                const allOpt = document.createElement('option');
+                allOpt.value = '0';
+                allOpt.textContent = 'Overall';
+                monthSel.appendChild(allOpt);
                 MONTH_NAMES.forEach(function (name, idx) {
                     const opt = document.createElement('option');
                     opt.value = String(idx + 1);

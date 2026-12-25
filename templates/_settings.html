@@ -1,7 +1,28 @@
 <div id="section-settings" class="content-section">
     <section class="content-panel">
+        <div class="set-tabs" role="tablist" aria-label="Clinic settings">
+            <button type="button" class="set-tab is-active" role="tab" id="setClinicTab" aria-controls="setClinic" aria-selected="true">
+                <span class="material-symbols-rounded" aria-hidden="true">storefront</span>Clinic information
+            </button>
+            <button type="button" class="set-tab" role="tab" id="setAboutTab" aria-controls="setAbout" aria-selected="false">
+                <span class="material-symbols-rounded" aria-hidden="true">badge</span>About page
+            </button>
+            <button type="button" class="set-tab" role="tab" id="setLocationTab" aria-controls="setLocation" aria-selected="false">
+                <span class="material-symbols-rounded" aria-hidden="true">location_on</span>Location page
+            </button>
+            <button type="button" class="set-tab" role="tab" id="setMedicinesTab" aria-controls="setMedicines" aria-selected="false">
+                <span class="material-symbols-rounded" aria-hidden="true">medication</span>Medicines
+            </button>
+            <button type="button" class="set-tab" role="tab" id="setDentistsTab" aria-controls="setDentists" aria-selected="false">
+                <span class="material-symbols-rounded" aria-hidden="true">stethoscope</span>Dentists
+            </button>
+            <button type="button" class="set-tab" role="tab" id="setTreatmentsTab" aria-controls="setTreatments" aria-selected="false">
+                <span class="material-symbols-rounded" aria-hidden="true">medical_services</span>Treatments
+            </button>
+        </div>
+
         <div class="set-grid">
-            <div class="set-card" id="setClinic">
+            <div class="set-card is-active" id="setClinic" role="tabpanel" aria-labelledby="setClinicTab">
                 <div class="set-card__head">
                     <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">storefront</span></span>
                     <div class="set-card__text">
@@ -32,7 +53,7 @@
                 <p class="set-err" id="setClinicErr" role="alert" hidden></p>
             </div>
 
-            <div class="set-card" id="setAbout">
+            <div class="set-card" id="setAbout" role="tabpanel" aria-labelledby="setAboutTab">
                 <div class="set-card__head">
                     <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">badge</span></span>
                     <div class="set-card__text">
@@ -78,7 +99,7 @@
                 <p class="set-err" id="setAboutErr" role="alert" hidden></p>
             </div>
 
-            <div class="set-card" id="setLocation">
+            <div class="set-card" id="setLocation" role="tabpanel" aria-labelledby="setLocationTab">
                 <div class="set-card__head">
                     <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">location_on</span></span>
                     <div class="set-card__text">
@@ -121,7 +142,7 @@
                 <p class="set-err" id="setLocationErr" role="alert" hidden></p>
             </div>
 
-            <div class="set-card" id="setMedicines">
+            <div class="set-card" id="setMedicines" role="tabpanel" aria-labelledby="setMedicinesTab">
                 <div class="set-card__head">
                     <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">medication</span></span>
                     <div class="set-card__text">
@@ -142,7 +163,7 @@
                 <ul class="set-list" id="setMedList"></ul>
             </div>
 
-            <div class="set-card" id="setDentists">
+            <div class="set-card" id="setDentists" role="tabpanel" aria-labelledby="setDentistsTab">
                 <div class="set-card__head">
                     <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">stethoscope</span></span>
                     <div class="set-card__text">
@@ -163,7 +184,7 @@
                 <ul class="set-list" id="setDenList"></ul>
             </div>
 
-            <div class="set-card" id="setTreatments">
+            <div class="set-card" id="setTreatments" role="tabpanel" aria-labelledby="setTreatmentsTab">
                 <div class="set-card__head">
                     <span class="set-card__icon"><span class="material-symbols-rounded" aria-hidden="true">medical_services</span></span>
                     <div class="set-card__text">

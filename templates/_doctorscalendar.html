@@ -393,4 +393,27 @@
             grid-template-columns: 1fr;
         }
     }
+
+    /* One white panel per part, instead of one big white panel behind everything. */
+    #section-doctorscalendar > .content-panel {
+        background: transparent !important; border: 0 !important; box-shadow: none !important;
+        padding: 0 !important; backdrop-filter: none !important;
+    }
+    #section-doctorscalendar .doctor-cal-panel,
+    #section-doctorscalendar .dc-block-panel,
+    #section-doctorscalendar #blockRangeCard,
+    #section-doctorscalendar .dc-card {
+        background: #ffffff !important; border: 0 !important; border-radius: 20px !important;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.25) !important; box-sizing: border-box;
+    }
+    #section-doctorscalendar .doctor-cal-panel { padding: 22px !important; }
+    #section-doctorscalendar #blockRangeCard,
+    #section-doctorscalendar .dc-extras,
+    #section-doctorscalendar .dc-closures { margin-top: 24px; }
+    body.dark-mode #section-doctorscalendar .doctor-cal-panel,
+    body.dark-mode #section-doctorscalendar .dc-block-panel,
+    body.dark-mode #section-doctorscalendar #blockRangeCard,
+    body.dark-mode #section-doctorscalendar .dc-card {
+        background: #131a26 !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
+    }
 </style>

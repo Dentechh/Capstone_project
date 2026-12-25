@@ -61,6 +61,33 @@
         });
     }
 
+    /* Tabs: show one settings card at a time, and remember the last one opened. */
+    (function setupTabs() {
+        var tabs = Array.prototype.slice.call(section.querySelectorAll('.set-tab'));
+
+        function open(id) {
+            tabs.forEach(function (tab) {
+                var on = tab.getAttribute('aria-controls') === id;
+                tab.classList.toggle('is-active', on);
+                tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                var card = document.getElementById(tab.getAttribute('aria-controls'));
+                if (card) card.classList.toggle('is-active', on);
+            });
+        }
+
+        tabs.forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                var id = tab.getAttribute('aria-controls');
+                open(id);
+                try { sessionStorage.setItem('settingsTab', id); } catch (e) { /* not essential */ }
+            });
+        });
+
+        var saved = null;
+        try { saved = sessionStorage.getItem('settingsTab'); } catch (e) { /* not essential */ }
+        if (tabs.some(function (t) { return t.getAttribute('aria-controls') === saved; })) open(saved);
+    })();
+
     /* One card = one list. Both cards share this code; the config says which
        elements, which server routes and which dropdown hook belong to it. */
     function setupList(cfg) {

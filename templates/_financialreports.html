@@ -176,9 +176,24 @@
         .fin-proc-trigger, .fin-proc-panel, .fin-proc-chevron, .fin-proc-option,
         .unpaid-proc-trigger, .unpaid-proc-panel, .unpaid-proc-chevron, .unpaid-proc-option { transition: none; }
     }
+    /* Each part of Financial Reports sits on its own white panel. */
+    #section-financialreports,
+    .content-panel:has(> #section-financialreports) {
+        background: transparent !important; border: 0 !important; box-shadow: none !important;
+        padding: 0 !important; backdrop-filter: none !important;
+    }
+    #section-financialreports .fin-box {
+        background: #fff; border-radius: 20px; padding: 22px; margin: 0 0 24px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, .25);
+    }
+    #section-financialreports .fin-box > :last-child { margin-bottom: 0 !important; }
+    #section-financialreports .fin-box > .income-trend-card { margin-top: 0 !important; }
+    body.dark-mode #section-financialreports .fin-box { background: #131a26; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+    @media (max-width: 600px) { #section-financialreports .fin-box { padding: 14px; } }
 </style>
 
 <div id="section-financialreports" class="content-section">
+            <div class="fin-box">
             <div class="financial-period-toolbar">
                 <div class="period-btn-group" role="group" aria-label="Report period">
                     <button type="button" class="period-btn" data-period="today"
@@ -327,7 +342,9 @@
                     </div>
                 </div>
             </div>
+            </div>
 
+            <div class="fin-box">
             <div class="income-trend-card">
                 <div class="income-trend-header">
                     <div>
@@ -345,7 +362,9 @@
                     Patients.
                 </p>
             </div>
+            </div>
 
+            <div class="fin-box">
             <div class="income-trend-card unpaid-card" id="unpaidCard" style="margin-top:16px;">
                 <div class="income-trend-header">
                     <div>
@@ -425,7 +444,9 @@
                     </table>
                 </div>
             </div>
+            </div>
 
+            <div class="fin-box">
             <div class="income-trend-card" style="margin-top:16px;">
                 <div class="income-trend-header">
                     <div>
@@ -490,7 +511,7 @@
                             </svg>
                         </div>
                         <div class="metric-data">
-                            <h3 id="bracesTotalIncome">?0.00</h3>
+                            <h3 id="bracesTotalIncome">₱0.00</h3>
                             <p>Braces Income Collected</p>
                         </div>
                         <div class="metric-bg-icon" aria-hidden="true">
@@ -507,7 +528,7 @@
                             </svg>
                         </div>
                         <div class="metric-data">
-                            <h3 id="bracesTotalOutstanding">?0.00</h3>
+                            <h3 id="bracesTotalOutstanding">₱0.00</h3>
                             <p>Braces Outstanding Balance</p>
                         </div>
                         <div class="metric-bg-icon" aria-hidden="true">
@@ -537,7 +558,9 @@
                     <canvas id="bracesIncomeChart"></canvas>
                 </div>
             </div>
+            </div>
 
+            <div class="fin-box">
             <div class="income-trend-card unpaid-card" id="bracesUnpaidCard" style="margin-top:16px;">
                 <div class="income-trend-header">
                     <div>
@@ -607,4 +630,6 @@
                     </table>
                 </div>
             </div>
+            </div>
+
         </div>

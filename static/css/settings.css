@@ -1,7 +1,8 @@
 /* Settings page: Medicines + Dentists cards, side by side (same teal accent as the reminders cards) */
-.set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;}
-#section-settings .set-card{padding:20px 22px;border:1px solid #cdeee8;border-left:5px solid #0f9d8a;border-radius:14px;background:#effcf9;min-width:0;}
-#section-settings .set-card + .set-card{margin-top:0;}
+/* The one big white panel is hidden; each setting gets its own white panel instead */
+#section-settings > .content-panel{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;backdrop-filter:none !important;}
+.set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start;}
+#section-settings .set-card{padding:20px 22px;border:1px solid #cdeee8;border-left:5px solid #0f9d8a;border-radius:14px;background:#effcf9;min-width:0;margin:18px;box-shadow:0 0 0 18px #fff,0 10px 28px 18px rgba(15,23,42,.25);}
 .set-card__head{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;}
 .set-card__icon{flex:0 0 44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#d9f6ef;color:#0b6b5c;}
 .set-card__icon .material-symbols-rounded{font-size:26px;}
@@ -52,6 +53,7 @@
 
 /* Dark mode */
 body.dark-mode #section-settings .set-card{background:#0f1f1d;border-color:#1f5f56;border-left-color:#2dd4bf;}
+body.dark-mode #section-settings .set-card{box-shadow:0 0 0 18px #131a26,0 10px 28px 18px rgba(0,0,0,.45);}
 body.dark-mode .set-card__icon{background:rgba(45,212,191,.16);color:#5eead4;}
 body.dark-mode .set-card__text h3{color:#5eead4;}
 body.dark-mode .set-card__text p{color:#94a3b8;}
