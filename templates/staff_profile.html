@@ -150,7 +150,7 @@
                     .pt-top > .staff-side{align-self:stretch !important;display:flex !important;flex-direction:column;margin-bottom:0 !important;}
                     .staff-side > section:last-child{flex:1;margin-bottom:0 !important;}
                 }
-                .staff-side .staff-link{text-decoration:none;}
+                .staff-side .staff-link{text-decoration:none;} .staff-side .staff-btn{margin-right:10px;}
                 .staff-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px;}
                 .staff-tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:12px;background:#fff;border:1px solid #e2e8f0;color:#0d47a1;font-weight:700;font-size:13px;text-align:center;text-decoration:none;}
                 .staff-tile:hover{border-color:#0d47a1;}
@@ -212,11 +212,15 @@
                 <section class="pt-panel" aria-label="Clinic patient records">
                     <span class="pt-panel-label">
                         <span class="material-symbols-rounded" aria-hidden="true">folder_shared</span>
-                        Clinic Patient Records
+                        Patient Records
                     </span>
+                    <a class="staff-btn" href="/patient-profile?view=patient">
+                        <span class="material-symbols-rounded" aria-hidden="true">person</span>
+                        My Own Dental Records
+                    </a>
                     <a class="staff-btn" href="/admin_dashboard#mypatients">
                         <span class="material-symbols-rounded" aria-hidden="true">groups</span>
-                        View all patient records
+                        View All My Patients Records
                     </a>
                 </section>
             </div>

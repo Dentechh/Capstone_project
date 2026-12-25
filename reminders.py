@@ -428,6 +428,11 @@ class RemindersMixin:
         """Sidebar badge: walk-ins that need a call, items needing review, unread answers."""
         if not session.get("admin_logged_in"):
             return jsonify({"success": False, "message": "Unauthorized"}), 403
+        # This streams real documents and the dashboard asks for it often, so
+        # reuse the answer. Any saved change clears it (main.py), so it stays right.
+        cached = self.cache.get("reminders_badge")
+        if cached is not None:
+            return jsonify({"success": True, "count": cached})
         try:
             coll = self.db.collection(self.REMINDERS)
             ids = set()
@@ -453,6 +458,8 @@ class RemindersMixin:
             for snap in q.limit(200).stream():
                 if (snap.to_dict() or {}).get("status") != "awaiting":
                     n += 1
+            self.cache.set("reminders_badge", n,
+                           ttl_seconds=self.SNAPSHOT_TTL_SECONDS)
             return jsonify({"success": True, "count": n})
         except Exception as e:
             print("ADMIN REMINDERS COUNT ERROR:", e)

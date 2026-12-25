@@ -37,6 +37,20 @@
         <link rel="stylesheet" href="{{ url_for('static', filename='css/patient-profile.css') }}?v=3">
         <link rel="stylesheet" href="{{ url_for('static', filename='css/appointment-modal.css') }}?v=1">
         <link rel="stylesheet" href="{{ url_for('static', filename='css/dentech-credit.css') }}?v=1">
+    <style>
+    /* Desktop: profile card and right-hand panels end at the same height.
+       The detail boxes grow to fill it, so there is no empty gap. */
+    @media (min-width:992px){
+        .pt-top{align-items:stretch !important;}
+        .pt-top > .profile-card{align-self:stretch !important;height:auto !important;margin-bottom:0 !important;display:flex !important;flex-direction:column !important;}
+        .pt-top > .profile-card .profile-right{flex:1;display:flex !important;flex-direction:column;}
+        .pt-top > .profile-card .info-grid{flex:1;grid-auto-rows:1fr;align-content:stretch;}
+        .pt-top > .profile-card .info-item{display:flex;flex-direction:column;justify-content:center;}
+        .pt-top > .profile-card .profile-update-btn{align-self:center;}
+        .pt-top > .pt-side{margin-bottom:0 !important;}
+        .pt-top > .pt-side > :last-child{margin-bottom:0 !important;}
+    }
+    </style>
 </head>
     <body>
 
@@ -178,6 +192,9 @@
 
     <div class="container">
             <div class="profile-back-row">
+                {% if is_staff %}
+                <a href="/patient-profile" style="display:inline-block;margin-right:8px;padding:7px 14px;border-radius:999px;background:#0d47a1;color:#fff;font-weight:700;font-size:13px;text-decoration:none;">&#8592; Back to Staff Profile</a>
+                {% endif %}
                 <a href="/" class="btn-back">
                     <span class="material-symbols-rounded btn-back__icon" aria-hidden="true">arrow_back</span>
                     <span class="btn-back__label">Back to Home</span>
@@ -240,9 +257,13 @@
                             <p>{% if user.get('birthday') %}{{ user.get('birthday') }}{% else %}Not set{% endif %}</p>
                         </div>
 
-                        <div class="info-item" style="grid-column: 1 / -1;">
+                        <div class="info-item">
                             <label>Civil Status</label>
                             <p>{{ user.get('civil_status') or 'Not set' }}</p>
+                        </div>
+                        <div class="info-item">
+                            <label>Religion</label>
+                            <p id="cardReligion">Not set</p>
                         </div>
                     </div>
 
@@ -4899,5 +4920,19 @@ window.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 {% endif %}
+<script>
+/* The card's Religion mirrors the one under Patient Details (also after Edit). */
+window.addEventListener('DOMContentLoaded', function () {
+    var source = document.getElementById('ptDetReligion');
+    var target = document.getElementById('cardReligion');
+    if (!source || !target) return;
+    function copy() {
+        var value = source.textContent.trim();
+        target.textContent = value && value !== '-' && value !== '—' ? value : 'Not set';
+    }
+    new MutationObserver(copy).observe(source, { childList: true, characterData: true, subtree: true });
+    copy();
+});
+</script>
 </body>
     </html>

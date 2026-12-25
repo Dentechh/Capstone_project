@@ -97,13 +97,13 @@ function showSection(sectionId) {
                 adminRefreshOverview();
             }
 
-            // Patient Dashboard tab clicked directly (not via opening a patient):
-            // reset the contents to an empty state so no stale patient data shows.
+            // Patient Dashboard tab clicked directly: keep showing the last patient
+            // that was opened. Only show the empty state if none has been opened.
             // window._patientDashboardOpening is set true only by openPatientDashboard
-            // right before this call, so a direct tab click resets the dashboard.
+            // right before this call.
             var fromOpen = window._patientDashboardOpening === true;
             window._patientDashboardOpening = false;
-            if (sectionId === 'patientdashboard' && !fromOpen) {
+            if (sectionId === 'patientdashboard' && !fromOpen && !window.currentPatientUid) {
                 resetPatientDashboardToEmpty();
             }
         }

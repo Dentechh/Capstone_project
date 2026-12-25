@@ -391,7 +391,11 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         # (see _get_approve_snapshot_cached). Kept short so a write made by
         # another process can never leave the numbers stale for long.
         self._snapshot_lock = threading.Lock()
-        self.SNAPSHOT_TTL_SECONDS = int(os.getenv("SNAPSHOT_TTL_SECONDS", "600"))
+        # Writes clear the snapshots, so with ONE worker the expiry is only a
+        # safety net. With several workers keep it short (their caches differ).
+        one_worker = os.getenv("WEB_CONCURRENCY", "1") == "1"
+        self.SNAPSHOT_TTL_SECONDS = int(os.getenv(
+            "SNAPSHOT_TTL_SECONDS", "1800" if one_worker else "600"))
 
     # ============================================================
     # CACHE HELPERS
@@ -554,7 +558,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
     def _invalidate_appointment_snapshots(self):
         self.cache.invalidate_many(
             ["approve_snapshot", "appointments_snapshot", "history_accounts_all",
-             "clinic_overview_payload"]
+             "clinic_overview_payload", "reminders_badge"]
         )
 
     def _setup_snapshot_invalidation(self):
@@ -574,6 +578,15 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             "/mark_schedule_notifications_read",
             "/search_patients", "/admin/check_duplicate_patient",
             "/admin/patient_avatar",
+            # Writes that never touch Approve / appointments. Clearing the
+            # snapshots for these (every patient login!) forced full rescans.
+            "/login", "/google-auth", "/sign-up", "/upload_profile_pic",
+            "/archive_clinic_notice", "/unarchive_clinic_notice",
+            "/archive_schedule_notification", "/unarchive_schedule_notification",
+            "/delete_schedule_notification", "/admin/payment_settings",
+            "/admin/braces_proposals/seen",
+            # Only reads data, so the snapshots stay valid.
+            "/cron/backup",
         }
         quiet_prefixes = ("/messages/", "/admin/messages/")
 
@@ -582,6 +595,10 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             try:
                 path = request.path
                 if path in quiet_paths or path.startswith(quiet_prefixes):
+                    return response
+                # A rejected request (bad input, not signed in, rate limited)
+                # saved nothing, so there is nothing to refresh.
+                if 400 <= response.status_code < 500:
                     return response
                 if request.endpoint != "static" and (
                     request.method in ("POST", "PUT", "PATCH", "DELETE")

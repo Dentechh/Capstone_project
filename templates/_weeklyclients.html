@@ -255,6 +255,11 @@
                     .then(function (out) {
                         if (!out.success) throw new Error(out.message);
                         card.remove();
+                        // Don't keep a deleted appointment on the Patient Dashboard.
+                        if (window.currentPatientUid === info.getAttribute('data-uid')) {
+                            window.currentPatientUid = null;
+                            window.currentPatientId = null;
+                        }
                         notify(out.message, 'success');
                     })
                     .catch(function (error) {

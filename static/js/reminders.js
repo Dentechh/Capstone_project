@@ -755,6 +755,13 @@ function load() {
         reload: function () { return load(); }     // the whole Reminders list + requests + badge
     };
 
-    setInterval(function () { if (document.visibilityState === 'visible') refreshBadge(); }, 120000);
+    // Also stop asking when nobody has touched the page for 10 minutes.
+    var lastActivity = Date.now();
+    ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(function (name) {
+        window.addEventListener(name, function () { lastActivity = Date.now(); }, { passive: true });
+    });
+    setInterval(function () {
+        if (document.visibilityState === 'visible' && Date.now() - lastActivity < 600000) refreshBadge();
+    }, 120000);
     window.loadReminders = load;
 })();
