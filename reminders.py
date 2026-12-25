@@ -15,6 +15,7 @@ BRACES_DECISION_DAYS days, the daily cron books it automatically from the
 patient's previous details (see _reminders_auto_book).
 """
 import hashlib
+import os
 import re
 import threading
 from datetime import UTC, datetime, timedelta, timezone
@@ -218,7 +219,7 @@ class RemindersMixin:
             return jsonify({"success": False, "message": "Unauthorized"}), 403
         now = datetime.now(UTC).timestamp()
         cached = getattr(self, "_live_state_cache", None)
-        if cached and now - cached[0] < 20:
+        if cached and now - cached[0] < 60:
             return jsonify(cached[1])
         try:
             try:
@@ -319,6 +320,12 @@ class RemindersMixin:
         """Every active reminder, anything unread, and the last 60 days."""
         if not session.get("admin_logged_in"):
             return jsonify({"success": False, "message": "Unauthorized"}), 403
+        # Cleared by main.py after any saved change. One worker only: another
+        # worker would not see that and could show an old list.
+        keep = os.getenv("WEB_CONCURRENCY", "1") == "1"
+        cached = self.cache.get("reminders_list") if keep else None
+        if cached is not None:
+            return jsonify({"success": True, "rows": cached})
         try:
             coll = self.db.collection(self.REMINDERS)
             found = {}
@@ -419,6 +426,8 @@ class RemindersMixin:
                     "contact_number": number,
                     "email": email,
                 })
+            if keep:
+                self.cache.set("reminders_list", rows, ttl_seconds=300)
             return jsonify({"success": True, "rows": rows})
         except Exception as e:
             print("ADMIN REMINDERS ERROR:", e)
@@ -436,14 +445,18 @@ class RemindersMixin:
         try:
             coll = self.db.collection(self.REMINDERS)
             ids = set()
-            for snap in coll.where(filter=FieldFilter("status", "==", "awaiting")).limit(500).stream():
-                if not (snap.to_dict() or {}).get("has_account", True):
-                    ids.add(snap.id)
+            # Walk-ins waiting for a call: counted on the server, not downloaded.
+            walkins = coll.where(filter=FieldFilter("status", "==", "awaiting")).where(
+                filter=FieldFilter("has_account", "==", False)
+            ).count().get()[0][0].value
             for snap in coll.where(filter=FieldFilter("status", "==", "needs_review")).limit(500).stream():
                 ids.add(snap.id)
             for snap in coll.where(filter=FieldFilter("admin_seen", "==", False)).limit(500).stream():
-                ids.add(snap.id)
-            n = len(ids)
+                d = snap.to_dict() or {}
+                # already included in the walk-in count
+                if not (d.get("status") == "awaiting" and d.get("has_account") is False):
+                    ids.add(snap.id)
+            n = walkins + len(ids)
             # Patients asking to change / cancel an appointment they booked.
             try:
                 oq = self.db.collection(self.APPT_CHANGE_REQUESTS).where(

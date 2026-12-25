@@ -558,7 +558,8 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
     def _invalidate_appointment_snapshots(self):
         self.cache.invalidate_many(
             ["approve_snapshot", "appointments_snapshot", "history_accounts_all",
-             "clinic_overview_payload", "reminders_badge"]
+             "clinic_overview_payload", "reminders_badge", "recent_approve",
+             "reminders_list"]
         )
 
     def _setup_snapshot_invalidation(self):
@@ -1198,8 +1199,15 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         for doc in accepted:
             tally(doc)
         if not accepted_only:
-            pending = (self.db.collection_group(self.Appointment_cliets)
-                       .select(["appointment_date", "status"]).stream())
+            # Only this day's requests (reading all of them cost one read
+            # per pending appointment on every slot check).
+            pending = (
+                self.db.collection_group(self.Appointment_cliets)
+                .where(filter=FieldFilter("appointment_date", ">=", day))
+                .where(filter=FieldFilter("appointment_date", "<=", day + "\uf8ff"))
+                .select(["appointment_date", "status"])
+                .stream()
+            )
             for doc in pending:
                 tally(doc)
         return counts
@@ -1650,7 +1658,9 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             self.cache.set(
                 self.BLOCKED_SLOTS_CACHE_KEY,
                 result,
-                ttl_seconds=self.BLOCKED_SLOTS_TTL_SECONDS
+                # Every block/unblock route clears this cache.
+                ttl_seconds=(1800 if os.getenv("WEB_CONCURRENCY", "1") == "1"
+                             else self.BLOCKED_SLOTS_TTL_SECONDS)
             )
 
         return result
@@ -3093,7 +3103,9 @@ setTimeout(go,3000);})();
         except Exception as e:
             print("REMOVED LOGIN LIST skipped:", e)
             return {}
-        self.cache.set("removed_login_uids", mapping, ttl_seconds=60)
+        # delete_account and welcome-back clear this, so one worker can keep it longer.
+        one_worker = os.getenv("WEB_CONCURRENCY", "1") == "1"
+        self.cache.set("removed_login_uids", mapping, ttl_seconds=1800 if one_worker else 60)
         return mapping
 
     def _setup_removed_login_guard(self):
@@ -7311,17 +7323,21 @@ setTimeout(go,3000);})();
         # latest acceptance. Deduplicate by account uid and take the 3 newest
         # distinct patients, so a patient with several re-booked procedures
         # shows once instead of once per procedure.
-        recent_rows, _ = self._fetch_approved_page(page_size=25)
-        seen_uids = set()
-        recent_approve = []
-        for row in recent_rows:
-            uid = row.get("uid") or ""
-            if uid and uid in seen_uids:
-                continue
-            seen_uids.add(uid)
-            recent_approve.append(row)
-            if len(recent_approve) >= 3:
-                break
+        recent_approve = self.cache.get("recent_approve")
+        if recent_approve is None:
+            recent_rows, _ = self._fetch_approved_page(page_size=25)
+            seen_uids = set()
+            recent_approve = []
+            for row in recent_rows:
+                uid = row.get("uid") or ""
+                if uid and uid in seen_uids:
+                    continue
+                seen_uids.add(uid)
+                recent_approve.append(row)
+                if len(recent_approve) >= 3:
+                    break
+            self.cache.set("recent_approve", recent_approve,
+                           ttl_seconds=self.SNAPSHOT_TTL_SECONDS)
 
         # =========================
         # RENDER TEMPLATE
@@ -8048,7 +8064,7 @@ setTimeout(go,3000);})();
             },
             "dentists": dentists,
         }
-        self.cache.set("clinic_overview_payload", payload, ttl_seconds=60)
+        self.cache.set("clinic_overview_payload", payload, ttl_seconds=300)
         return jsonify(payload)
 
     def search_patients(self):
