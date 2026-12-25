@@ -1,3 +1,17 @@
+<style>
+    /* Patients This Period: two columns so the list is half as long */
+    #section-dashboard #dashboardPatientsBody {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: stretch;
+    }
+    #section-dashboard #dashboardPatientsBody > * { margin: 0 !important; min-width: 0; }
+    #section-dashboard #dashboardPatientsBody > .recent-empty { grid-column: 1 / -1; }
+    @media (max-width: 900px) {
+        #section-dashboard #dashboardPatientsBody { grid-template-columns: 1fr; }
+    }
+</style>
 <div id="section-dashboard" class="content-section">
                 {# Each stat card links to the tab it counts, so a number is a way in
                 rather than just a number. showSection() also highlights the sidebar,
