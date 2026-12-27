@@ -20,6 +20,7 @@ from services_list import ServicesMixin
 from clinic_info import ClinicInfoMixin
 from about_info import AboutInfoMixin
 from location_info import LocationInfoMixin
+from change_login import ChangeLoginMixin
 
 import bleach
 from functools import wraps
@@ -220,7 +221,7 @@ class BaseFlaskApp:
         return self._app.render_template(template, **kwargs)
 
 
-class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixin, RemindersMixin, SettingsMixin, DentistsMixin, ServicesMixin, ClinicInfoMixin, AboutInfoMixin, LocationInfoMixin):
+class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixin, RemindersMixin, SettingsMixin, DentistsMixin, ServicesMixin, ClinicInfoMixin, AboutInfoMixin, LocationInfoMixin, ChangeLoginMixin):
     """
     4 Pillars of OOP:
     1. Encapsulation - State and behavior in one class
@@ -928,6 +929,11 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
                 v = first(source_data, "CivilStatus", "civil_status")
                 if v:
                     account_update["CivilStatus"] = v
+            
+            for key in ("medical_history", "profile_extra", "profile_override"):
+                merged = {**(source_data.get(key) or {}), **(target_data.get(key) or {})}
+                if merged:
+                    account_update[key] = merged
         except Exception as e:
             print("MERGE IDENTITY FILL FAILED:", e)
         return account_update
@@ -998,6 +1004,32 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         age = today.year - bday.year - (0 if had_birthday_this_year else 1)
 
         return age, bday.year
+
+    SUFFIXES = {"jr": "Jr.", "sr": "Sr.", "ii": "II", "iii": "III", "iv": "IV", "v": "V"}
+
+    def split_suffix(self, last_name):
+        """'Roa Jr.' -> ('Roa', 'jr'). Without a suffix the second value is ''."""
+        words = str(last_name or "").replace(",", " ").split()
+        if len(words) > 1:
+            key = words[-1].lower().rstrip(".")
+            if key in self.SUFFIXES:
+                return " ".join(words[:-1]), key
+        return " ".join(words), ""
+
+    def add_suffix(self, last_name, suffix):
+        """Join the form's suffix to the last name, never twice."""
+        label = self.SUFFIXES.get(str(suffix or "").strip().lower().rstrip("."))
+        if not last_name or not label:
+            return last_name
+        return f"{self.split_suffix(last_name)[0]} {label}"
+
+    def normalize_last_name(self, value):
+        """Last name used for matching: lowercase, without the suffix."""
+        return self.normalize_patient_name(self.split_suffix(value)[0])
+
+    def suffixes_conflict(self, last_a, last_b):
+        a, b = self.split_suffix(last_a)[1], self.split_suffix(last_b)[1]
+        return bool(a and b and a != b)
 
     def normalize_patient_name(self, value):
         """
@@ -1280,6 +1312,25 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             print("SLOT AVAILABILITY ERROR:", e)
             return jsonify({"success": False, "message": "Could not load slots."}), 500
 
+    @staticmethod
+    def _middle_names_conflict(query_middle, data):
+        """
+        True only when both sides have a middle name and they are clearly
+        different. An initial ("P.") agrees with a full name ("Prieto"), and a
+        middle name stored in another name field also counts as agreeing.
+        """
+        stored_middle = data.get("middle_name_normalized", "")
+        a = query_middle.replace(".", "").replace(" ", "")
+        b = stored_middle.replace(".", "").replace(" ", "")
+        if not a or not b or a == b:
+            return False
+        if (len(a) == 1 and b.startswith(a)) or (len(b) == 1 and a.startswith(b)):
+            return False
+        others = " ".join(
+            data.get(k, "") for k in ("first_name_normalized", "last_name_normalized")
+        ).split()
+        return query_middle not in others
+
     def find_patient(
         self,
         first_name,
@@ -1296,7 +1347,8 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         """
         first_name = self.normalize_patient_name(first_name)
         middle_name = self.normalize_patient_name(middle_name)
-        last_name = self.normalize_patient_name(last_name)
+        raw_last = last_name
+        last_name = self.normalize_last_name(last_name)
         birthday = str(birthday or "").strip()
 
         query_tokens = set(
@@ -1319,7 +1371,9 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         candidate_docs = {}
 
         if last_name:
-            for doc in patients_ref.where(filter=FieldFilter("last_name_normalized", "==", last_name)).stream():
+            # older records may still have the suffix inside this field
+            variants = [last_name] + [f"{last_name} {k}{dot}" for k in self.SUFFIXES for dot in ("", ".")]
+            for doc in patients_ref.where(filter=FieldFilter("last_name_normalized", "in", variants)).stream():
                 candidate_docs[doc.id] = doc
 
         if first_name:
@@ -1336,7 +1390,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
                 " ".join(p for p in [
                     data.get("first_name_normalized", ""),
                     data.get("middle_name_normalized", ""),
-                    data.get("last_name_normalized", "")
+                    self.normalize_last_name(data.get("last_name_normalized", ""))
                 ] if p).split()
             )
 
@@ -1347,6 +1401,14 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
 
             # If both records have a birthday, it must match exactly.
             if birthday and existing_birthday and birthday != existing_birthday:
+                continue
+
+            # Jr. and III, for example, are different people.
+            if self.suffixes_conflict(raw_last, data.get("last_name", "")):
+                continue
+
+            # Different middle names mean different people.
+            if self._middle_names_conflict(middle_name, data):
                 continue
 
             overlap = query_tokens & existing_tokens
@@ -1537,6 +1599,10 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         }
 
         self._fill_booking_info_from_account(uid, account, info)
+
+        base, key = self.split_suffix(info["LastName"])
+        if key:
+            info["LastName"], info["Suffix"] = base, self.SUFFIXES[key]
 
         # A record without any name is not usable as "previous info".
         if not (info["FirstName"] or info["LastName"]):
@@ -2645,7 +2711,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
                 self.normalize_patient_name(middle_name),
 
             "last_name_normalized":
-                self.normalize_patient_name(last_name),
+                self.normalize_last_name(last_name),
 
             "birthday": birthday,
 
@@ -2675,7 +2741,26 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             self._invalidate_patients_cache()
 
         return patient_id
-    
+    def _move_account_records(self, source_ref, target_ref):
+        for sub_name in (self.Appointment_cliets, "Approve", "Done_procedure",
+                            self.TREATMENT_PLAN_SUB, "DeletedApprove"):
+            for doc in list(source_ref.collection(sub_name).stream()):
+                data = doc.to_dict() or {}
+                if "uid" in data:
+                    data["uid"] = target_ref.id
+                dest = target_ref.collection(sub_name).document(doc.id)
+                existing = dest.get()
+                if not existing.exists:
+                    dest.set(data)  # keeps the same ID
+                elif sub_name == self.TREATMENT_PLAN_SUB:
+                    old = existing.to_dict() or {}
+                    texts = dict.fromkeys([old.get("text", ""), data.get("text", "")])
+                    dest.update({
+                        "text": "\n\n".join(t for t in texts if t),
+                        "visible_to_patient": bool(old.get("visible_to_patient"))
+                                                and bool(data.get("visible_to_patient")),
+                    })
+                doc.reference.delete()
     def merge_patient_accounts(self, source_uid, target_uid):
         """
         Move a walk-in placeholder account's appointment/treatment data into
@@ -2687,15 +2772,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         source_ref = self.db.collection(self.Customer_Account).document(source_uid)
         target_ref = self.db.collection(self.Customer_Account).document(target_uid)
 
-        for sub_name in (self.Appointment_cliets, "Approve", "Done_procedure", self.TREATMENT_PLAN_SUB):
-            docs = list(source_ref.collection(sub_name).stream())
-            for doc in docs:
-                data = doc.to_dict()
-                # Use .add() (new auto-ID) rather than reusing doc.id, since
-                # nothing else in the app persists these subcollection doc IDs
-                # outside of a single request/response cycle.
-                target_ref.collection(sub_name).add(data)
-                doc.reference.delete()
+        self._move_account_records(source_ref, target_ref)
 
         # NEW: refresh the cached history flag + latest approved date on the
         # target account, since its subcollections just changed. This runs
@@ -2775,6 +2852,51 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             account_uid=account_uid,
             created_by=created_by
         )
+
+    def _claim_patient_record(self, patient_id, uid, first_name, middle_name,
+                              last_name, birthday, created_by):
+        """
+        Called when a signed-in patient books. Links the patient record to this
+        account only if no other real account holds it. Returns the patient ID
+        the appointment should use.
+        """
+        patients = self.db.collection(self.Doc_Patients)
+        patient_ref = patients.document(patient_id)
+        patient_doc = patient_ref.get()
+        if not patient_doc.exists:
+            return patient_id
+
+        old_uid = (patient_doc.to_dict() or {}).get("account_uid") or ""
+        if old_uid == uid:
+            return patient_id
+
+        walk_in = old_uid.startswith("walkin_")
+        if old_uid and not walk_in and self.db.collection(
+                self.Customer_Account).document(old_uid).get().exists:
+            # Another account owns this record: never take it over. Use this
+            # account's own record for the name, so the admin can check both
+            # and merge them if they really are the same person.
+            first = self.normalize_patient_name(first_name)
+            last = self.normalize_last_name(last_name)
+            born = str(birthday or "").strip()
+            for doc in patients.where(filter=FieldFilter("account_uid", "==", uid)).stream():
+                data = doc.to_dict() or {}
+                stored_born = str(data.get("birthday", "") or "").strip()
+                if (data.get("first_name_normalized") == first
+                        and self.normalize_last_name(data.get("last_name_normalized")) == last
+                        and not self.suffixes_conflict(last_name, data.get("last_name", ""))
+                        and not (born and stored_born and born != stored_born)):
+                    return doc.id
+            return self.create_patient(
+                first_name=first_name, middle_name=middle_name,
+                last_name=last_name, birthday=birthday,
+                account_uid=uid, created_by=created_by)
+
+        if walk_in:
+            self.merge_patient_accounts(old_uid, uid)
+        patient_ref.update({"account_uid": uid})
+        self._invalidate_patients_cache()
+        return patient_id
 
     def _is_admin(self):
         return bool(session.get('admin_logged_in'))
@@ -4742,6 +4864,9 @@ setTimeout(go,3000);})();
             return jsonify({"success": False, "message": "No pending match"}), 400
 
         if not confirm:
+            self.db.collection(self.Customer_Account).document(session['uid']).set(
+                {"patient_match_declined": firestore.ArrayUnion([match["patient_id"]])},
+                merge=True)
             return jsonify({"success": True, "linked": False})
 
         uid = session['uid']
@@ -4761,12 +4886,6 @@ setTimeout(go,3000);})();
             if old_account_uid and old_account_uid != uid and old_account_uid.startswith("walkin_"):
                 self.merge_patient_accounts(old_account_uid, uid)
 
-            # Clean up any other duplicate Patients docs already linked to this uid
-            duplicate_query = self.db.collection(self.Doc_Patients).where(filter=FieldFilter("account_uid", "==", uid)).stream()
-            for dup_doc in duplicate_query:
-                if dup_doc.id != patient_id:
-                    print(f"🗑️ Deleting duplicate patient record: {dup_doc.id}")
-                    dup_doc.reference.delete()
 
             patient_ref.update({"account_uid": uid})
             self._invalidate_patients_cache()
@@ -4849,6 +4968,7 @@ setTimeout(go,3000);})();
         LastName = bleach.clean(
             request.form.get("Last_Name", "").strip()
         )
+        LastName = self.add_suffix(LastName, request.form.get("Suffix", ""))
 
         Address = bleach.clean(
             request.form.get("Address", "")
@@ -4999,20 +5119,10 @@ setTimeout(go,3000);})();
 
             return redirect(url_for("index"))
         
-        # =====================================================
-        # FIX: FORCE UPDATE ACCOUNT_UID AND MERGE OLD HISTORY
-        # =====================================================
-        patient_ref = self.db.collection(self.Doc_Patients).document(patient_id)
-        patient_doc = patient_ref.get()
-        if patient_doc.exists:
-            old_uid = patient_doc.to_dict().get("account_uid", "")
-            # If the patient record was pointing to a temporary walk-in account,
-            # merge that old history into their real logged-in account.
-            if old_uid and old_uid != uid and old_uid.startswith("walkin_"):
-                self.merge_patient_accounts(old_uid, uid)
-            # Always ensure the canonical record points to the current session UID
-            patient_ref.update({"account_uid": uid})
-            self._invalidate_patients_cache()
+        # Link the record to this account without taking over another account's
+        patient_id = self._claim_patient_record(
+            patient_id, uid, FirstName, MiddleName, LastName, Birthday,
+            "google_booking")
 
         # ---------------------------------------------------------
         # SAVE APPOINTMENT
@@ -5136,6 +5246,7 @@ setTimeout(go,3000);})();
         LastName = bleach.clean(
             request.form.get("Last_Name", "").strip()
         )
+        LastName = self.add_suffix(LastName, request.form.get("Suffix", ""))
 
         Address = bleach.clean(
             request.form.get("Address", "")
@@ -5279,19 +5390,10 @@ setTimeout(go,3000);})();
 
             return redirect(url_for("index"))
         
-        # =====================================================
-        # FIX: FORCE UPDATE ACCOUNT_UID AND MERGE OLD HISTORY
-        # =====================================================
-        patient_ref = self.db.collection(self.Doc_Patients).document(patient_id)
-        patient_doc = patient_ref.get()
-        if patient_doc.exists:
-            old_uid = patient_doc.to_dict().get("account_uid", "")
-            # If the patient record was pointing to a temporary walk-in account,
-            # merge that old history into their real logged-in account.
-            if old_uid and old_uid != uid and old_uid.startswith("walkin_"):
-                self.merge_patient_accounts(old_uid, uid)
-            # Always ensure the canonical record points to the current session UID
-            patient_ref.update({"account_uid": uid})
+        # Link the record to this account without taking over another account's
+        patient_id = self._claim_patient_record(
+            patient_id, uid, FirstName, MiddleName, LastName, Birthday,
+            "online_booking")
 
         # ---------------------------------------------------------
         # SAVE APPOINTMENT
@@ -5879,6 +5981,7 @@ setTimeout(go,3000);})();
         last_name = bleach.clean(
             request.form.get("Last_Name", "").strip()
         )
+        last_name = self.add_suffix(last_name, request.form.get("Suffix", ""))
 
         birthday = bleach.clean(
             request.form.get("Birthday", "").strip()
@@ -6035,10 +6138,10 @@ setTimeout(go,3000);})();
                     "message": "Patient first name and last name are required"
                 }), 400
 
-            # A brand-new patient has nothing on file yet, so these four
+            # A brand-new patient has nothing on file yet, so these five
             # must be filled in. (Existing patients keep them on file and
             # may leave them blank.)
-            for _field in ("Address", "Nationality", "Religion", "Occupation"):
+            for _field in ("Birthday", "Address", "Nationality", "Religion", "Occupation"):
                 if not bleach.clean(request.form.get(_field, "")).strip():
                     return jsonify({
                         "success": False,
@@ -8211,6 +8314,7 @@ setTimeout(go,3000);})();
         last_name = bleach.clean(
             request.form.get("last_name", "").strip()
         )
+        last_name = self.add_suffix(last_name, request.form.get("Suffix", ""))
 
         contact_number = bleach.clean(
             request.form.get("contact_number", "").strip()
@@ -8365,7 +8469,7 @@ setTimeout(go,3000);})();
                             self.normalize_patient_name(middle_name),
 
                         "last_name_normalized":
-                            self.normalize_patient_name(last_name),
+                            self.normalize_last_name(last_name),
 
                         "email": email,
 
@@ -11388,9 +11492,6 @@ backup. Groups marked "check" may be separate treatments that just share a price
         source_uid = source_data.get("account_uid", "")
         target_uid = target_data.get("account_uid", "")
         
-        if not source_uid or not target_uid:
-            return jsonify({"success": False, "message": "One of the patients does not have a linked account"}), 400
-
         # NEW: reconcile Birthday BEFORE touching anything else. This
         # mirrors the same rule find_patient() already uses for duplicate
         # detection ("if both records have a birthday, it must match
@@ -11413,17 +11514,25 @@ backup. Groups marked "check" may be separate treatments that just share a price
 
         birthday_to_keep = target_birthday or source_birthday
 
+        # Same account, or a record with no account: only remove the extra record
+        if not source_uid or not target_uid or source_uid == target_uid:
+            changes = {}
+            if birthday_to_keep and birthday_to_keep != target_birthday:
+                changes["birthday"] = birthday_to_keep
+            if source_uid and not target_uid:
+                changes["account_uid"] = source_uid   # keep the only account
+            if changes:
+                target_ref.update(changes)
+            source_ref.delete()
+            self._invalidate_patients_cache()
+            self._invalidate_accounts_cache()
+            return jsonify({"success": True, "message": "Duplicate patient record removed."})
+
         # Merge subcollections from source account to target account
         source_acc_ref = self.db.collection(self.Customer_Account).document(source_uid)
         target_acc_ref = self.db.collection(self.Customer_Account).document(target_uid)
         
-        for sub_name in (self.Appointment_cliets, "Approve", "Done_procedure", self.TREATMENT_PLAN_SUB):
-            docs = list(source_acc_ref.collection(sub_name).stream())
-            for doc in docs:
-                data = doc.to_dict()
-                # Use the original document ID to prevent duplicates if run twice
-                target_acc_ref.collection(sub_name).document(doc.id).set(data)
-                doc.reference.delete()
+        self._move_account_records(source_acc_ref, target_acc_ref)
 
         # NEW: recompute has_history / last_approved_at / last_sex on the
         # target account now that source's appointments live there too.
@@ -12856,7 +12965,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
                     self.normalize_patient_name(x) for x in parts if x
                 ).split())
 
-            query = words(first_name, middle_name, last_name)
+            query = words(first_name, middle_name, self.split_suffix(last_name)[0])
             birthday = str(birthday or "").strip()
             if len(query) < 2:
                 return None
@@ -12870,8 +12979,10 @@ backup. Groups marked "check" may be separate treatments that just share a price
                 stored = words(
                     data.get("first_name_normalized", ""),
                     data.get("middle_name_normalized", ""),
-                    data.get("last_name_normalized", ""),
+                    self.normalize_last_name(data.get("last_name_normalized", "")),
                 )
+                if self.suffixes_conflict(last_name, data.get("last_name", "")):
+                    continue
                 shared = query & stored
                 if len(shared) < 2 or not (shared == query or shared == stored):
                     continue
@@ -12961,6 +13072,10 @@ backup. Groups marked "check" may be separate treatments that just share a price
                 return
                 
             candidate = self.find_unlinked_patient_match(first_name, last_name, middle_name, birthday)
+            
+            declined = (account_ref.get().to_dict() or {}).get("patient_match_declined", [])
+            if candidate and candidate["patient_id"] in declined:
+                candidate = None
             
             if candidate:
                 print(f"MATCH FOUND! Patient ID: {candidate['patient_id']}")
@@ -14387,6 +14502,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self._register_clinic_info_routes()
         self._register_about_info_routes()
         self._register_location_info_routes()
+        self._register_change_login_routes()
 
 
 

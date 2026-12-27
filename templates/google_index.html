@@ -364,6 +364,7 @@
                         <input type="text" placeholder="First Name" name="First_Name" required>
                         <input type="text" placeholder="Middle Name" name="Middle_Name">
                         <input type="text" placeholder="Last Name" name="Last_Name" required>
+                        <select name="Suffix" aria-label="Suffix (optional)"><option value="">Suffix (optional)</option><option value="Jr.">Jr.</option><option value="Sr.">Sr.</option><option value="II">II</option><option value="III">III</option><option value="IV">IV</option><option value="V">V</option></select>
                     </div>
                     
                     <input type="text" placeholder="Address (House No., Street, Barangay, Municipality/City, Province)" name="Address" required>
@@ -1418,6 +1419,7 @@ resetPasswordBtn.addEventListener("click", async () => {
         setField('First_Name', info.FirstName);
         setField('Middle_Name', info.MiddleName);
         setField('Last_Name', info.LastName);
+        setField('Suffix', info.Suffix);
         setField('Address', info.Address);
         setField('Nationality', info.Nationality);
         setField('Age', info.Age);

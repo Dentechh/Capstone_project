@@ -1,0 +1,159 @@
+<style>
+    .cap-ask { position: fixed; inset: 0; margin: auto; width: min(420px, calc(100vw - 32px)); height: fit-content; padding: 0; border: 0; border-top: 6px solid #0d47a1; border-radius: 16px; background: #fff; color: #1a1a1a; box-shadow: 0 24px 60px rgba(15, 23, 42, .35); }
+    .cap-ask::backdrop { background: rgba(15, 23, 42, .6); }
+    .cap-ask h3 { margin: 0; padding: 20px 22px 0; color: #0d47a1; font-size: 18px; }
+    .cap-ask p { margin: 0; padding: 12px 22px 4px; white-space: pre-line; line-height: 1.55; overflow-wrap: anywhere; }
+    .cap-ask div { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 22px 20px; }
+    .cap-ask button { min-width: 96px; padding: 10px 18px; border: 1px solid #0d47a1; border-radius: 9px; background: #fff; color: #0d47a1; font: inherit; font-weight: 700; cursor: pointer; }
+    .cap-ask button.cap-ok { background: #0d47a1; color: #fff; }
+</style>
+
+<script>
+/* Styled replacement for confirm() and alert(), used by Merge and Change login. */
+window.capAsk = function (title, message, okText, noCancel) {
+    return new Promise(function (resolve) {
+        var box = document.createElement('dialog');
+        box.className = 'cap-ask';
+        box.innerHTML = '<h3></h3><p></p><div><button type="button">Cancel</button>' +
+            '<button type="button" class="cap-ok"></button></div>';
+        box.querySelector('h3').textContent = title;
+        box.querySelector('p').textContent = message;
+        var buttons = box.querySelectorAll('button');
+        buttons[1].textContent = okText;
+        if (noCancel) buttons[0].remove();
+        else buttons[0].addEventListener('click', function () { box.close(); });
+        buttons[1].addEventListener('click', function () { box.close('ok'); });
+        box.addEventListener('close', function () {
+            box.remove();
+            resolve(box.returnValue === 'ok');
+        });
+        document.body.appendChild(box);
+        box.showModal();
+    });
+};
+</script>
+
+<button type="button" id="mgOpen" class="btn-action filter-btn" title="Merge duplicate patients">
+    <span class="material-symbols-rounded" aria-hidden="true">merge</span>
+    <span class="filter-btn__label">Merge</span>
+</button>
+
+<dialog id="mgDialog" class="mg-dialog">
+    <h3>Merge duplicate patients</h3>
+    <p>Back up first. A merge cannot be undone here.</p>
+
+    <label>Patient to KEEP
+        <input type="text" id="mgKeepSearch" placeholder="Type a name" autocomplete="off">
+    </label>
+    <select id="mgKeep" size="4"></select>
+
+    <label>Duplicate to REMOVE
+        <input type="text" id="mgDropSearch" placeholder="Type a name" autocomplete="off">
+    </label>
+    <select id="mgDrop" size="4"></select>
+
+    <p id="mgMsg" role="alert"></p>
+    <div class="mg-actions">
+        <button type="button" id="mgClose" class="mg-btn">Cancel</button>
+        <button type="button" id="mgGo" class="mg-btn mg-main">Merge</button>
+    </div>
+</dialog>
+
+<style>
+    .mg-btn { padding: 9px 16px; border-radius: 9px; border: 1px solid #0d47a1; background: #fff; color: #0d47a1; font: inherit; font-weight: 700; cursor: pointer; }
+    .mg-btn.mg-main { background: #0d47a1; color: #fff; }
+    .mg-btn:disabled { opacity: .5; cursor: default; }
+    .mg-dialog { position: fixed; inset: 0; margin: auto; width: min(520px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 32px); padding: 22px; border: 0; border-radius: 16px; background: #fff; color: #1a1a1a; }
+    .mg-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+    .mg-dialog label { display: block; margin-top: 14px; font-weight: 700; }
+    .mg-dialog input, .mg-dialog select { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+    .mg-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    #mgMsg { color: #c62828; font-weight: 700; min-height: 1.2em; }
+</style>
+
+<script>
+(function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var found = {};
+
+    function post(url, options) {
+        options.method = 'POST';
+        options.headers = options.headers || {};
+        options.headers['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content;
+        return fetch(url, options).then(function (r) { return r.json(); });
+    }
+
+    function wire(inputId, listId) {
+        var timer, latest = 0;
+        $(inputId).addEventListener('input', function () {
+            clearTimeout(timer);
+            var q = this.value.trim();
+            var mine = ++latest;
+            $(listId).textContent = '';
+            if (!q) return;
+            timer = setTimeout(function () {
+                post('/search_patients', {
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ q: q })
+                }).then(function (rows) {
+                    if (mine !== latest) return;
+                    rows.forEach(function (p) {
+                        found[p.patient_id] = p;
+                        var label = p.patient_id + ' | ' + p.name + ' | ' +
+                            (p.birthday || 'no birthday') + ' | ' + (p.email || 'no email');
+                        $(listId).add(new Option(label, p.patient_id));
+                    });
+                }).catch(function () { $('mgMsg').textContent = 'Search failed.'; });
+            }, 300);
+        });
+    }
+
+    wire('mgKeepSearch', 'mgKeep');
+    wire('mgDropSearch', 'mgDrop');
+
+    $('mgOpen').addEventListener('click', function () {
+        ['mgKeepSearch', 'mgDropSearch'].forEach(function (id) { $(id).value = ''; });
+        ['mgKeep', 'mgDrop', 'mgMsg'].forEach(function (id) { $(id).textContent = ''; });
+        $('mgDialog').showModal();
+    });
+    $('mgClose').addEventListener('click', function () { $('mgDialog').close(); });
+
+    $('mgGo').addEventListener('click', function () {
+        var keep = found[$('mgKeep').value];
+        var drop = found[$('mgDrop').value];
+        var error = '';
+        if (!keep || !drop) error = 'Select one patient in each list.';
+        else if (keep.patient_id === drop.patient_id) error = 'Choose two different records.';
+        $('mgMsg').textContent = error;
+        if (error) return;
+
+        var question = 'KEEP: ' + keep.patient_id + ' ' + keep.name +
+            '\nREMOVE: ' + drop.patient_id + ' ' + drop.name +
+            '\n\nThe REMOVE record will be deleted.';
+        window.capAsk('Merge these records?', question, 'Merge').then(function (yes) {
+        if (!yes) return;
+
+        $('mgGo').disabled = true;
+        post('/admin/merge_patients', {
+            body: new URLSearchParams({
+                target_patient_id: keep.patient_id,
+                source_patient_id: drop.patient_id
+            })
+        }).then(function (d) {
+            if (!d.success) {
+                $('mgMsg').textContent = d.message || 'Merge failed.';
+                $('mgGo').disabled = false;
+                return;
+            }
+            window.capAsk('Done', d.message, 'OK', true).then(function () {
+                sessionStorage.setItem('adminSection', 'mypatients');
+                location.reload();
+            });
+        }).catch(function () {
+            $('mgMsg').textContent = 'The merge may be incomplete. Check both records before trying again.';
+            $('mgGo').disabled = false;
+        });
+        });
+    });
+})();
+</script>

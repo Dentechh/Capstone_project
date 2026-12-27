@@ -168,10 +168,14 @@
                                     <input type="text" id="editMiddleName" name="middle_name"
                                         autocomplete="additional-name">
                                 </div>
-                                <div class="ep-field ep-field--full">
+                                <div class="ep-field">
                                     <label for="editLastName">Last Name <span class="ep-req">*</span></label>
                                     <input type="text" id="editLastName" name="last_name" autocomplete="family-name"
                                         required>
+                                </div>
+                                <div class="ep-field">
+                                    <label for="editSuffix">Suffix (optional)</label>
+                                    <select id="editSuffix" name="Suffix"><option value="">None</option><option value="Jr.">Jr.</option><option value="Sr.">Sr.</option><option value="II">II</option><option value="III">III</option><option value="IV">IV</option><option value="V">V</option></select>
                                 </div>
                             </div>
                         </section>
@@ -557,3 +561,25 @@
 
 
         <script src="{{ url_for('static', filename='js/patient-profile-modal.js') }}?v=1"></script>
+<script>
+/* Whenever the edit window is filled, move "Jr.", "III" and so on
+   out of Last Name and into the Suffix list. */
+(function () {
+    var input = document.getElementById('editLastName');
+    var list = document.getElementById('editSuffix');
+    if (!input || !list) return;
+    var native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    var labels = { jr: 'Jr.', sr: 'Sr.', ii: 'II', iii: 'III', iv: 'IV', v: 'V' };
+    Object.defineProperty(input, 'value', {
+        get: function () { return native.get.call(input); },
+        set: function (v) {
+            var words = String(v == null ? '' : v).replace(/,/g, ' ').trim().split(/\s+/);
+            var key = words[words.length - 1].toLowerCase().replace(/\.+$/, '');
+            var found = words.length > 1 && labels.hasOwnProperty(key);
+            if (found) words.pop();
+            list.value = found ? labels[key] : '';
+            native.set.call(input, words.join(' '));
+        }
+    });
+})();
+</script>

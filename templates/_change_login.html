@@ -1,0 +1,116 @@
+<button type="button" id="clOpen" class="btn-action filter-btn" title="Move records to a different login">
+    <span class="material-symbols-rounded" aria-hidden="true">manage_accounts</span>
+    <span class="filter-btn__label">Change login</span>
+</button>
+
+<dialog id="clDialog" class="cl-dialog">
+    <h3>Change login account</h3>
+    <p>Confirm the patient's identity first. They must have signed in once with the new account.</p>
+
+    <label>Patient
+        <input type="text" id="clSearch" placeholder="Type a name" autocomplete="off">
+    </label>
+    <select id="clPatient" size="4"></select>
+
+    <label>New account email
+        <input type="email" id="clEmail" placeholder="name@example.com" autocomplete="off">
+    </label>
+
+    <p id="clMsg" role="alert"></p>
+    <div class="cl-actions">
+        <button type="button" id="clClose" class="cl-btn">Cancel</button>
+        <button type="button" id="clGo" class="cl-btn cl-main">Change login</button>
+    </div>
+</dialog>
+
+<style>
+    .cl-btn { padding: 9px 16px; border-radius: 9px; border: 1px solid #0d47a1; background: #fff; color: #0d47a1; font: inherit; font-weight: 700; cursor: pointer; }
+    .cl-btn.cl-main { background: #0d47a1; color: #fff; }
+    .cl-btn:disabled { opacity: .5; cursor: default; }
+    .cl-dialog { position: fixed; inset: 0; margin: auto; width: min(520px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 32px); padding: 22px; border: 0; border-radius: 16px; background: #fff; color: #1a1a1a; }
+    .cl-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+    .cl-dialog label { display: block; margin-top: 14px; font-weight: 700; }
+    .cl-dialog input, .cl-dialog select { box-sizing: border-box; width: 100%; margin-top: 6px; padding: 9px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+    .cl-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    #clMsg { color: #c62828; font-weight: 700; min-height: 1.2em; }
+</style>
+
+<script>
+(function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var timer, latest = 0;
+
+    function post(url, options) {
+        options.method = 'POST';
+        options.headers = options.headers || {};
+        options.headers['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content;
+        return fetch(url, options).then(function (r) { return r.json(); });
+    }
+
+    function change(patientId, email, confirm) {
+        return post('/admin/change_login', {
+            body: new URLSearchParams({ patient_id: patientId, email: email, confirm: confirm })
+        });
+    }
+
+    function stop(message) {
+        $('clMsg').textContent = message;
+        $('clGo').disabled = false;
+    }
+
+    $('clSearch').addEventListener('input', function () {
+        clearTimeout(timer);
+        var q = this.value.trim();
+        var mine = ++latest;
+        $('clPatient').textContent = '';
+        if (!q) return;
+        timer = setTimeout(function () {
+            post('/search_patients', {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ q: q })
+            }).then(function (rows) {
+                if (mine !== latest) return;
+                rows.forEach(function (p) {
+                    var label = p.patient_id + ' | ' + p.name + ' | ' +
+                        (p.birthday || 'no birthday') + ' | ' + (p.email || 'no email');
+                    $('clPatient').add(new Option(label, p.patient_id));
+                });
+            }).catch(function () { $('clMsg').textContent = 'Search failed.'; });
+        }, 300);
+    });
+
+    $('clOpen').addEventListener('click', function () {
+        $('clSearch').value = '';
+        $('clEmail').value = '';
+        $('clPatient').textContent = '';
+        stop('');
+        $('clDialog').showModal();
+    });
+    $('clClose').addEventListener('click', function () { $('clDialog').close(); });
+
+    $('clGo').addEventListener('click', function () {
+        var patientId = $('clPatient').value;
+        var email = $('clEmail').value.trim();
+        if (!patientId || !email) return stop('Select a patient and type the new email.');
+        stop('');
+        $('clGo').disabled = true;
+
+        change(patientId, email, false).then(function (d) {
+            if (!d.success) return stop(d.message);
+            var question = 'PATIENT: ' + patientId + ' ' + d.patient +
+                '\nNEW ACCOUNT: ' + d.account + ' (' + d.email + ')' +
+                '\n\nTheir records will move to this account.';
+            return window.capAsk('Move records?', question, 'Move records').then(function (yes) {
+                if (!yes) return stop('');
+                return change(patientId, email, true).then(function (result) {
+                    if (!result.success) return stop(result.message);
+                    return window.capAsk('Done', result.message, 'OK', true).then(function () {
+                        sessionStorage.setItem('adminSection', 'mypatients');
+                        location.reload();
+                    });
+                });
+            });
+        }).catch(function () { stop('Something went wrong. Try again with the same patient and email.'); });
+    });
+})();
+</script>

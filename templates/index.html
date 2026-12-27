@@ -420,7 +420,16 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="adm-form-side">
                         <h2>Appointment Details</h2>
 
-                        <div class="form-group">
+                        <style>
+                                    .adm-name-row { display: grid; column-gap: 12px; }
+                                    .adm-name-row > .form-group { min-width: 0; }
+                                    @media (min-width: 700px) {
+                                        .adm-name-row--2 { grid-template-columns: 1fr 1fr; }
+                                        .adm-name-row--3 { grid-template-columns: 2fr 1fr 1.5fr; }
+                                    }
+                                </style>
+                                <div class="adm-name-row adm-name-row--2">
+                                    <div class="form-group">
                             <label for="admFirstName">First Name</label>
                             <input type="text" id="admFirstName" name="First_Name" class="form-control" required>
                         </div>
@@ -429,10 +438,17 @@ document.addEventListener('DOMContentLoaded', function() {
                             <label for="admMiddleName">Middle Name</label>
                             <input type="text" id="admMiddleName" name="Middle_Name" class="form-control">
                         </div>
+                                </div>
 
-                        <div class="form-group">
+                        <div class="adm-name-row adm-name-row--3">
+                                    <div class="form-group">
                             <label for="admLastName">Last Name</label>
                             <input type="text" id="admLastName" name="Last_Name" class="form-control" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="admSuffix">Suffix (optional)</label>
+                            <select id="admSuffix" name="Suffix" class="form-control"><option value="">None</option><option value="Jr.">Jr.</option><option value="Sr.">Sr.</option><option value="II">II</option><option value="III">III</option><option value="IV">IV</option><option value="V">V</option></select>
                         </div>
 
                         <div class="form-group">
@@ -440,6 +456,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             <input type="date" id="admBirthday" name="Birthday"
                                 class="form-control adm-date-native">
                         </div>
+                                </div>
 
                         <!-- Contact & Personal Info -->
                         <div class="adm-row3">
@@ -462,12 +479,6 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
 
                         <!-- Address -->
-                        <div class="form-group">
-                            <label for="admAddress">Address <span class="adm-req" aria-hidden="true">*</span></label>
-                            <input type="text" id="admAddress" name="Address" class="form-control"
-                                placeholder="House No., Street, Barangay, Municipality/City, Province">
-                        </div>
-
                         <div class="adm-row2">
                             <div class="form-group">
                                 <label for="admNationality">Nationality</label>
@@ -520,7 +531,14 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
 
                         <!-- Service -->
-                        <div class="form-group">
+                        <style>.adm-pair{display:flex;flex-wrap:wrap;column-gap:12px}.adm-pair>.form-group{flex:1 1 260px;min-width:0}.adm-pair>.form-group:first-child{flex-grow:2}.adm-name-row select.form-control,.adm-pair select.form-control{margin-top:0}</style>
+<div class="adm-pair">
+<div class="form-group">
+                            <label for="admAddress">Address <span class="adm-req" aria-hidden="true">*</span></label>
+                            <input type="text" id="admAddress" name="Address" class="form-control"
+                                placeholder="House No., Street, Barangay, Municipality/City, Province">
+                        </div>
+<div class="form-group">
                             <label for="admService">Service</label>
                             <select id="admService" name="Service" class="form-control" required>
                                 <option value="" disabled selected>Choose a service</option>
@@ -529,6 +547,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 {% endfor %}
                             </select>
                         </div>
+</div>
 
                         <!-- Schedule -->
                         <div class="adm-row3">
@@ -1886,6 +1905,7 @@ resetPasswordBtn.addEventListener("click", async () => {
             setInput('admFirstName', info.FirstName);
             setInput('admMiddleName', info.MiddleName);
             setInput('admLastName', info.LastName);
+            setInput('admSuffix', info.Suffix);
             setInput('admContactNumber', info.ContactNumber);
             setInput('admAge', info.Age);
             setInput('admAddress', info.Address);

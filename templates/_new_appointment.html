@@ -131,7 +131,16 @@
                             <!-- New Patient -->
                             <div id="newPatientSection" style="display: none;">
 
-                                <div class="form-group">
+                                <style>
+                                    .adm-name-row { display: grid; column-gap: 12px; }
+                                    .adm-name-row > .form-group { min-width: 0; }
+                                    @media (min-width: 700px) {
+                                        .adm-name-row--2 { grid-template-columns: 1fr 1fr; }
+                                        .adm-name-row--3 { grid-template-columns: 2fr 1fr 1.5fr; }
+                                    }
+                                </style>
+                                <div class="adm-name-row adm-name-row--2">
+                                    <div class="form-group">
                                     <label for="admFirstName">First Name</label>
                                     <input type="text" id="admFirstName" name="First_Name" class="form-control">
                                 </div>
@@ -140,16 +149,24 @@
                                     <label for="admMiddleName">Middle Name</label>
                                     <input type="text" id="admMiddleName" name="Middle_Name" class="form-control">
                                 </div>
+                                </div>
 
-                                <div class="form-group">
+                                <div class="adm-name-row adm-name-row--3">
+                                    <div class="form-group">
                                     <label for="admLastName">Last Name</label>
                                     <input type="text" id="admLastName" name="Last_Name" class="form-control">
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="admBirthday">Birthday</label>
+                                    <label for="admSuffix">Suffix (optional)</label>
+                                    <select id="admSuffix" name="Suffix" class="form-control"><option value="">None</option><option value="Jr.">Jr.</option><option value="Sr.">Sr.</option><option value="II">II</option><option value="III">III</option><option value="IV">IV</option><option value="V">V</option></select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="admBirthday">Birthday <span class="adm-req adm-req--new" aria-hidden="true" style="display:none;">*</span></label>
                                     <input type="date" id="admBirthday" name="Birthday"
                                         class="form-control adm-date-native">
+                                </div>
                                 </div>
 
                                 <!-- Contact & Personal Info: only shown for new patients,
@@ -202,12 +219,6 @@
 
                             <div id="admDemographics">
                             <!-- Address -->
-                            <div class="form-group">
-                                <label for="admAddress">Address <span class="adm-req adm-req--new" aria-hidden="true" style="display:none;">*</span></label>
-                                <input type="text" id="admAddress" name="Address" class="form-control"
-                                    placeholder="House No., Street, Barangay, Municipality/City, Province">
-                            </div>
-
                             <div class="adm-row2">
                                 <div class="form-group">
                                     <label for="admNationality">Nationality <span class="adm-req adm-req--new" aria-hidden="true" style="display:none;">*</span></label>
@@ -262,7 +273,14 @@
                             </div><!-- /#admDemographics -->
 
                             <!-- Service -->
-                            <div class="form-group">
+                            <style>.adm-pair{display:flex;flex-wrap:wrap;column-gap:12px}.adm-pair>.form-group{flex:1 1 260px;min-width:0}.adm-pair>.form-group:first-child{flex-grow:2}.adm-name-row select.form-control,.adm-pair select.form-control{margin-top:0}</style>
+<div class="adm-pair">
+<div class="form-group">
+                                <label for="admAddress">Address <span class="adm-req adm-req--new" aria-hidden="true" style="display:none;">*</span></label>
+                                <input type="text" id="admAddress" name="Address" class="form-control"
+                                    placeholder="House No., Street, Barangay, Municipality/City, Province">
+                            </div>
+<div class="form-group">
                                 <label for="admService">Service</label>
                                 <select id="admService" name="Service" class="form-control" required>
                                     <option value="" disabled selected>Choose a service</option>
@@ -281,6 +299,7 @@
                                     <option value="Orthodontic Braces">Orthodontic Braces</option>
                                 </select>
                             </div>
+</div>
 
                             <!-- Schedule -->
                             <div class="adm-row3">
@@ -327,7 +346,7 @@
                                    keep them on file, so they stay optional there.
                                    The server enforces the same rule. */
                                 (function () {
-                                    var IDS = ['admAddress', 'admNationality', 'admReligion', 'admOccupation'];
+                                    var IDS = ['admBirthday', 'admAddress', 'admNationality', 'admReligion', 'admOccupation'];
 
                                     function isNew() {
                                         var r = document.querySelector('input[name="patientMode"]:checked');
@@ -569,7 +588,7 @@
             state.editing = false;
             return;
         }
-        if (!state.id) { demo.style.display = 'none'; summary.hidden = true; return; }
+        if (!state.id) { demo.style.display = 'none'; show(G.address, false); summary.hidden = true; return; }
 
         summary.hidden = false;
         renderSummary();
