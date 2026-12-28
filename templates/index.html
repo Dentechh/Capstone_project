@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/appointment-modal.css') }}?v=1">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dentech-credit.css') }}?v=1">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}?v=10">
 </head>
 <body>
 
@@ -144,20 +145,43 @@ document.addEventListener('DOMContentLoaded', function() {
                 <p>From routine cleaning to orthodontic braces — gentle, quality dental care under one roof.</p>
             </div>
 
-            <div class="home-grid home-grid--services">
-                {% for s in clinic_services %}
-                <a href="/services/{{ s.slug }}" class="home-card scroll-animate zoom-in delay-{{ (loop.index0 % 8) + 1 }}">
-                    <span class="material-symbols-rounded home-card-icon" aria-hidden="true">{{ s.icon }}</span>
-                    <h3>{{ s.card_title }}</h3>
-                    <p>{{ s.short_desc }}</p>
-                </a>
+            {% set groups = [
+                ('Check-up and prevention', ['consult','prophylaxis','fluoride','sealant','x-ray','xray']),
+                ('Repair and replace', ['restoration','root canal','crown','denture']),
+                ('Extraction and surgery', ['extraction','wisdom']),
+                ('Smile and alignment', ['whitening','brace','orthodon'])
+            ] %}
+            {% set ns = namespace(used=[]) %}
+            <div class="svc-groups">
+                {% for title, keys in groups + [('Other services', [''])] %}
+                {% set found = namespace(items=[]) %}
+                {% for s in clinic_services if s.slug not in ns.used %}
+                    {% set label = s.card_title|lower %}
+                    {% for k in keys if k in label and s.slug not in ns.used %}
+                        {% set found.items = found.items + [s] %}
+                        {% set ns.used = ns.used + [s.slug] %}
+                    {% endfor %}
                 {% endfor %}
+                {% if found.items %}
+                <div class="svc-group scroll-animate fade-in-up">
+                    <h3>{{ title }}</h3>
+                    {% for s in found.items %}
+                    <a href="/services/{{ s.slug }}" class="svc-row">
+                        <span class="material-symbols-rounded" aria-hidden="true">{{ s.icon }}</span>
+                        <span><strong>{{ s.card_title }}</strong><small>{{ s.short_desc }}</small></span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
 
-                <a href="#" class="home-card home-card--cta scroll-animate zoom-in delay-6" id="openAppointment3">
-                    <span class="material-symbols-rounded home-card-icon" aria-hidden="true">calendar_month</span>
+            <div class="svc-banner scroll-animate fade-in-up">
+                <div>
                     <h3>Not sure what you need?</h3>
-                    <p>Book a consultation and we'll assess the right treatment for you.</p>
-                </a>
+                    <p>We'll check your teeth and recommend the right treatment.</p>
+                </div>
+                <a href="#" class="svc-banner__btn" id="openAppointment3">Book a consultation</a>
             </div>
         </div>
     </section>
