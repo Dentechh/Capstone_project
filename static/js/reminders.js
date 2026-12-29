@@ -594,7 +594,8 @@ function load() {
         bookTime.innerHTML = ''; bookSave.disabled = true; bookError('');
         if (!bookDate.value) return;
         fetch('/admin/reminders/open_times?date=' + encodeURIComponent(bookDate.value) +
-              '&dentist=' + encodeURIComponent(bookRow.dentist || ''), { credentials: 'same-origin' })
+              '&dentist=' + encodeURIComponent(bookRow.dentist || '') +
+              '&id=' + encodeURIComponent(bookRow.id || ''), { credentials: 'same-origin' })
             .then(function (res) { return res.json(); })
             .then(function (d) {
                 if (!d || !d.success) { bookError((d && d.message) || 'Could not load open times.'); return; }

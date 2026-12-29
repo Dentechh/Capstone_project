@@ -98,6 +98,85 @@ class RemindersMixin:
             print("REMINDER PATIENT ID LOOKUP ERROR:", e)
         return patient_id
 
+    # ------------------------------------------------------------------ holds
+    def _reminder_holds(self, day, counts, booked_uids=(), exclude_uid=None):
+        """Give every unanswered follow-up due on `day` a place: its own time
+        if that has room, else the earliest hour that does. Adds them to
+        `counts` and returns [(time or "", reminder)]. Nothing is written, so a
+        hold disappears once the reminder is booked, cancelled or moved."""
+        if day < self._braces_today().strftime("%Y-%m-%d"):
+            return []
+        closed = next((b for b in self._load_blocked_slots() if b.get("date") == day), {})
+        if closed.get("full_day"):
+            return []
+        blocked = set(closed.get("blocked_times") or [])
+        rows = [s.to_dict() or {} for s in self.db.collection(self.REMINDERS).where(
+            filter=FieldFilter("appointment_date", "==", day)).stream()]
+        rows.sort(key=lambda d: str(d.get("created_at", "")))
+        holds = []
+        for d in rows:
+            uid = str(d.get("uid", ""))
+            if (d.get("status") not in self.REMINDER_ACTIVE
+                    or uid in booked_uids or (exclude_uid and uid == str(exclude_uid))):
+                continue
+            # Braces patient with a login: the answer lives in the proposal.
+            if d.get("has_account") and d.get("procedure") == self.BRACES_PROCEDURE:
+                p = self._braces_proposal_ref(uid).get().to_dict() or {}
+                if (p.get("appointment_date") == day
+                        and p.get("status") not in (None, "", "awaiting", "needs_review")):
+                    continue
+            preferred = d.get("appointment_time", "")
+            chosen = next((t for t in (preferred,) + self.CLINIC_TIME_SLOTS
+                           if t in self.CLINIC_TIME_SLOTS and t not in blocked
+                           and counts.get(t, 0) < self.SLOT_CAPACITY), "")
+            if chosen:
+                counts[chosen] = counts.get(chosen, 0) + 1
+            holds.append((chosen, d))
+        return holds
+
+    def admin_day_roster(self):
+        """Who is on one date, and how each one got there."""
+        if not session.get("admin_logged_in"):
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        day = request.args.get("date", "").strip()
+        if len(day) != 10 or self._braces_parse_day(day) is None:
+            return jsonify({"success": False, "message": "Invalid date"}), 400
+        try:
+            people, counts, booked_uids = [], {}, set()
+            for group in ("Approve", self.Appointment_cliets):
+                query = (self.db.collection_group(group)
+                         .where(filter=FieldFilter("appointment_date", ">=", day))
+                         .where(filter=FieldFilter("appointment_date", "<=", day + "\uf8ff")))
+                for doc in query.stream():
+                    d = doc.to_dict() or {}
+                    status = str(d.get("status", "")).lower()
+                    if doc.id == "next_visit" or status.startswith(("declin", "cancel", "reject")):
+                        continue
+                    time = str(d.get("appointment_date", ""))[11:16]
+                    counts[time] = counts.get(time, 0) + 1
+                    booked_uids.add(doc.reference.parent.parent.id)
+                    source = ("auto" if d.get("auto_confirmed") else
+                              "followup" if d.get("reminder_id") or d.get("braces_followup") else
+                              "manual")
+                    people.append({
+                        "time": time, "source": source,
+                        "pending": group != "Approve",
+                        "name": f"{d.get('FirstName', '')} {d.get('LastName', '')}".strip(),
+                        "service": d.get("Service", ""), "dentist": d.get("DentistName", ""),
+                    })
+            for time, d in self._reminder_holds(day, counts, booked_uids):
+                people.append({
+                    "time": time, "source": "held", "pending": False,
+                    "name": d.get("patient_name", ""), "service": d.get("procedure", ""),
+                    "dentist": d.get("DentistName", ""),
+                })
+            people.sort(key=lambda p: p["time"] or "99")
+            return jsonify({"success": True, "people": people,
+                            "capacity": self.SLOT_CAPACITY * len(self.CLINIC_TIME_SLOTS)})
+        except Exception as e:
+            print("DAY ROSTER ERROR:", e)
+            return jsonify({"success": False, "message": "Could not load bookings."}), 500
+
     # ------------------------------------------------------------------- sync
     def _reminders_sync(self, uid, patient_id, done_doc_id, rows):
         """
@@ -614,9 +693,11 @@ class RemindersMixin:
         dentist = bleach.clean(request.args.get("dentist", "")).strip()
         if len(day_str) != 10 or self._braces_parse_day(day_str) is None:
             return jsonify({"success": False, "message": "Invalid date"}), 400
+        rid = request.args.get("id", "").strip()
+        owner = (self._reminder_ref(rid).get().to_dict() or {}).get("uid") if rid and "/" not in rid else None
         return jsonify({
             "success": True, "date": day_str,
-            "times": self._braces_open_times(day_str, dentist or self.BRACES_DEFAULT_DENTIST),
+            "times": self._braces_open_times(day_str, dentist or self.BRACES_DEFAULT_DENTIST, owner),
         })
 
     def admin_reminders_contact_number(self):
@@ -670,6 +751,8 @@ class RemindersMixin:
             old_date = str(d.get("appointment_date", ""))
             if day_str == old_date:
                 return jsonify({"success": False, "message": "That is already the due date."}), 400
+            if not self._braces_open_times(day_str, "", str(d.get("uid", ""))):
+                return jsonify({"success": False, "message": "That date has no open slot. Pick another."}), 409
 
             now_iso = datetime.now(UTC).isoformat()
             deadline = self._reminder_deadline(day)
@@ -1020,7 +1103,7 @@ class RemindersMixin:
             if day is None or len(day_str) != 10 or day < self._braces_today():
                 return jsonify({"success": False, "message": "Choose a date that is today or later."}), 400
             dentist = d.get("DentistName") or self.BRACES_DEFAULT_DENTIST
-            if time_str not in self._braces_open_times(day_str, dentist):
+            if time_str not in self._braces_open_times(day_str, dentist, str(d.get("uid", ""))):
                 return jsonify({"success": False, "message": "That time is no longer open. Please pick another."}), 409
             data = self._reminder_commit_booking(ref.id, d, f"{day_str} {time_str}", dentist, auto=False)
             if data is None:
@@ -1077,7 +1160,7 @@ class RemindersMixin:
         day = self._braces_open_day(day)
         for offset in range(15):
             ds = (day + timedelta(days=offset)).strftime("%Y-%m-%d")
-            times = self._braces_open_times(ds, dentist)
+            times = self._braces_open_times(ds, dentist, str(rem.get("uid", "")))
             if not times:
                 continue
             pick = preferred if (offset == 0 and preferred in times) else times[0]
@@ -1098,6 +1181,7 @@ class RemindersMixin:
     def _register_reminder_routes(self):
         r = self.app.route
         r("/admin/reminders")(self.admin_reminders)
+        r("/admin/day_roster")(self.admin_day_roster)
         r("/admin/reminders/count")(self.admin_reminders_count)
         r("/admin/reminders/open_times")(self.admin_reminders_open_times)
         r("/admin/reminders/seen", methods=["POST"])(self.admin_reminders_seen)

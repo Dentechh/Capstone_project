@@ -1207,11 +1207,12 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
     SLOT_FULL_MESSAGE = "That hour is already full (3 patients). Please choose another time."
     BOOKING_BUSY_MESSAGE = "Another booking is being saved. Please try again in a moment."
 
-    def _slot_counts(self, day, accepted_only=False, exclude_id=None):
+    def _slot_counts(self, day, accepted_only=False, exclude_id=None, exclude_uid=None):
         """{"09:00": n} of appointments holding a place on `day`.
         Accepted ones and (unless accepted_only) pending requests count.
         Errors are not caught, so a failed read never lets a booking through."""
         counts = {}
+        booked_uids = set()   # patients already booked that day
 
         def tally(doc):
             data = doc.to_dict() or {}
@@ -1220,6 +1221,9 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             if (doc.id in ("next_visit", exclude_id) or when[:10] != day
                     or status.startswith(("declin", "cancel", "reject"))):
                 return
+            owner = doc.reference.parent.parent
+            if owner is not None:
+                booked_uids.add(owner.id)
             counts[when[11:16]] = counts.get(when[11:16], 0) + 1
 
         accepted = (
@@ -1242,13 +1246,15 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             )
             for doc in pending:
                 tally(doc)
+        # Unanswered follow-ups hold a place too.
+        self._reminder_holds(day, counts, booked_uids, exclude_uid)
         return counts
 
-    def _slot_is_full(self, appointment_date, accepted_only=False, exclude_id=None):
+    def _slot_is_full(self, appointment_date, accepted_only=False, exclude_id=None, exclude_uid=None):
         when = str(appointment_date or "").strip()
         if len(when) < 16:
             return False
-        counts = self._slot_counts(when[:10], accepted_only, exclude_id)
+        counts = self._slot_counts(when[:10], accepted_only, exclude_id, exclude_uid)
         return counts.get(when[11:16], 0) >= self.SLOT_CAPACITY
 
     def admin_booked_counts(self):
@@ -1291,7 +1297,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
         except ValueError:
             return jsonify({"success": False, "message": "Invalid date"}), 400
         try:
-            counts = self._slot_counts(day)
+            counts = self._slot_counts(day, exclude_uid=session.get("uid"))
             closed = next((b for b in self._load_blocked_slots() if b.get("date") == day), {})
             now = datetime.now(PH_TZ)
             today, clock = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
@@ -2600,6 +2606,9 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             return ({"success": False, "message": "The new date cannot be in the past."}), 400
 
         new_dt = f"{new_date} {new_time}"
+
+        if self._slot_is_full(new_dt, exclude_id=appointment_id, exclude_uid=uid):
+            return ({"success": False, "message": self.SLOT_FULL_MESSAGE}), 409
 
         blocked, block_reason = self.is_slot_blocked(new_dt)
         if blocked:
@@ -5078,7 +5087,7 @@ setTimeout(go,3000);})();
             )
             return redirect(url_for("google_index"))
 
-        if self._slot_is_full(appointment_date):
+        if self._slot_is_full(appointment_date, exclude_uid=session.get("uid")):
             flash(self.SLOT_FULL_MESSAGE, "error")
             return redirect(url_for("google_index"))
         
@@ -5357,7 +5366,7 @@ setTimeout(go,3000);})();
             )
             return redirect(url_for("index"))
 
-        if self._slot_is_full(appointment_date):
+        if self._slot_is_full(appointment_date, exclude_uid=session.get("uid")):
             flash(self.SLOT_FULL_MESSAGE, "error")
             return redirect(url_for("index"))
 
@@ -12297,7 +12306,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
             day += timedelta(days=1)
         return day
 
-    def _braces_open_times(self, day_str, dentist_name=""):
+    def _braces_open_times(self, day_str, dentist_name="", exclude_uid=None):
         """
         Hourly slots (HH:MM) still open on this day: not blocked by the
         dentist, not already taken by an accepted appointment of the same
@@ -12315,7 +12324,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
                 blocked_times = set(b.get("blocked_times") or [])
 
         try:
-            counts = self._slot_counts(day_str)
+            counts = self._slot_counts(day_str, exclude_uid=exclude_uid)
         except Exception as e:
             print("BRACES OPEN TIMES LOOKUP ERROR:", e)
             return []
@@ -12558,7 +12567,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         _ref, prop = self._braces_load_for_patient(uid)
         if not prop:
             return jsonify({"success": False, "message": "No proposal is waiting for you."}), 404
-        times = self._braces_open_times(day_str, prop.get("DentistName") or self.BRACES_DEFAULT_DENTIST)
+        times = self._braces_open_times(day_str, prop.get("DentistName") or self.BRACES_DEFAULT_DENTIST, uid)
         return jsonify({"success": True, "date": day_str, "times": times})
 
     def _braces_create_pending(self, uid, prop, appointment_date, status, extra_fields=None):
@@ -12611,7 +12620,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
                 return jsonify({"success": False, "message": "This proposal is no longer available."}), 404
             day_str = prop.get("appointment_date", "")
             dentist = prop.get("DentistName") or self.BRACES_DEFAULT_DENTIST
-            times = self._braces_open_times(day_str, dentist)
+            times = self._braces_open_times(day_str, dentist, uid)
             if time_str not in times:
                 return jsonify({
                     "success": False,
@@ -12644,7 +12653,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
             if not prop:
                 return jsonify({"success": False, "message": "This proposal is no longer available."}), 404
             dentist = prop.get("DentistName") or self.BRACES_DEFAULT_DENTIST
-            times = self._braces_open_times(day_str, dentist)
+            times = self._braces_open_times(day_str, dentist, uid)
             if time_str not in times:
                 return jsonify({
                     "success": False,
@@ -12719,7 +12728,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         chosen = None
         for offset in range(15):
             ds = (day + timedelta(days=offset)).strftime("%Y-%m-%d")
-            times = self._braces_open_times(ds, dentist)
+            times = self._braces_open_times(ds, dentist, uid)
             if times:
                 chosen = f"{ds} {times[0]}"
                 break

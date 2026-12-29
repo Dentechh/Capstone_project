@@ -151,7 +151,53 @@
                     </details>
                 </section>
             </section>
-        </div>
+        
+    <div class="dc-card" id="dayRoster" style="margin-top:24px;padding:22px">
+        <h4 style="margin:0 0 10px">Who is booked
+            <input type="date" id="rosterDate" class="dc-input" style="width:auto;margin-left:8px"></h4>
+        <p id="rosterSummary" aria-live="polite"></p>
+        <div id="rosterList"></div>
+    </div>
+    <script>
+    (function () {
+        var input = document.getElementById('rosterDate'), sum = document.getElementById('rosterSummary'),
+            list = document.getElementById('rosterList'), title = document.getElementById('blockPanelDate'), seq = 0;
+        var names = { manual: 'Manual', followup: 'Follow-up', auto: 'Auto', held: 'Held' };
+        function ymd(d) { return d.toLocaleDateString('en-CA'); }
+        function load() {
+            var mine = ++seq;
+            list.textContent = ''; sum.textContent = 'Loading…';
+            fetch('/admin/day_roster?date=' + input.value, { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (mine !== seq) return;
+                    if (!d.success) { sum.textContent = d.message; return; }
+                    var n = { manual: 0, followup: 0, auto: 0, held: 0 };
+                    d.people.forEach(function (p) {
+                        n[p.source]++;
+                        var row = document.createElement('p');
+                        row.textContent = [p.time || 'No open slot', p.name, p.service, p.dentist,
+                            names[p.source] + (p.pending ? ' (pending)' : '')].filter(Boolean).join(' · ');
+                        list.appendChild(row);
+                    });
+                    sum.textContent = d.people.length + ' of ' + d.capacity + ' slots: ' +
+                        Object.keys(n).map(function (k) { return n[k] + ' ' + names[k].toLowerCase(); }).join(', ');
+                })
+                .catch(function () { if (mine === seq) sum.textContent = 'Could not load bookings.'; });
+        }
+        input.value = ymd(new Date());
+        input.addEventListener('change', function () { if (input.value) load(); });
+        // Follow the date clicked on the calendar.
+        if (title) new MutationObserver(function () {
+            var d = new Date(title.textContent);
+            if (!isNaN(d) && /\d{4}/.test(title.textContent)) { input.value = ymd(d); load(); }
+        }).observe(title, { childList: true, characterData: true, subtree: true });
+        // Load when the calendar page is opened.
+        function opened() { if (location.hash === '#doctorscalendar') load(); }
+        window.addEventListener('hashchange', opened); opened();
+    })();
+    </script>
+</div>
 
 <style>
     /* Text inputs share the Reason input's design (admin.css

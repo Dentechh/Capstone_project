@@ -583,3 +583,43 @@
     });
 })();
 </script>
+<style>
+/* Treatment Information: phones only (tablet and laptop are unchanged). */
+@media (max-width: 600px) {
+  #checkInfoModal.modal .modal-content { display:flex !important; flex-direction:column !important; width:calc(100vw - 16px) !important; max-width:none !important; max-height:92dvh !important; overflow-x:hidden !important; overflow-y:auto !important; box-sizing:border-box; }
+  /* The whole window scrolls as one; the close button stays on top. */
+  #checkInfoModal.modal .ci-head { display:contents !important; }
+  #checkInfoModal.modal .modal-content > *, #checkInfoModal.modal .ci-head > * { flex:none !important; min-width:0; max-width:100%; box-sizing:border-box; }
+  #checkInfoModal.modal .modal-x { order:-1; align-self:flex-end; position:sticky !important; top:8px; right:auto !important; margin:8px 8px -44px 0 !important; z-index:5; background:var(--card-bg,#fff); }
+  #checkInfoModal.modal .ci-head-text { padding:14px 56px 0 14px; }
+  #checkInfoModal.modal .ci-head-divider { display:none !important; }
+  #checkInfoModal.modal .ci-stats { margin-right:-42px; }
+  #checkInfoModal.modal .ci-appt { margin:12px 14px !important; width:auto !important; max-height:none !important; overflow:visible !important; }
+  #checkInfoModal.modal .ci-appt-items { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:10px !important; }
+  #checkInfoModal.modal .ci-appt-item { display:block !important; text-align:left !important; margin:0 !important; width:auto !important; }
+  #checkInfoModal.modal .ci-appt-med, #checkInfoModal.modal #ciApptMedicalList { max-height:none !important; height:auto !important; overflow:visible !important; width:auto !important; }
+  #checkInfoModal.modal #ciApptMedicalList { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:8px !important; }
+  #checkInfoModal.modal #ciApptMedicalList > * { display:flex !important; justify-content:space-between !important; align-items:flex-start !important; gap:12px; width:100% !important; min-width:0 !important; margin:0 !important; white-space:normal !important; text-align:left !important; }
+  #checkInfoModal.modal #ciApptMedicalList > * > :last-child { flex:none; max-width:55%; }
+  #checkInfoModal.modal .ci-table-scroll { max-height:none !important; overflow:visible !important; padding:0 10px 12px !important; }
+  #checkInfoModal.modal .treatment-table, #checkInfoModal.modal .treatment-table tbody { display:block !important; width:100% !important; min-width:0 !important; }
+  #checkInfoModal.modal .treatment-table thead { display:none !important; }
+  #checkInfoModal.modal .treatment-table tbody tr { display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; grid-template-areas:none !important; gap:12px; width:100% !important; min-width:0 !important; box-sizing:border-box; padding:14px !important; margin:0 0 12px !important; }
+  #checkInfoModal.modal .treatment-table tbody td { display:block !important; position:static !important; grid-area:auto !important; width:auto !important; min-width:0 !important; max-width:none !important; padding:0 !important; border:0 !important; text-align:left !important; white-space:normal !important; overflow-wrap:anywhere; }
+  #checkInfoModal.modal .treatment-table tbody td[colspan] { grid-column:1 / -1 !important; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(1):not([colspan])::before { content:'Assigned Dentist' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(2):not([colspan])::before { content:'Medicine' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(3):not([colspan])::before { content:'Visit Date' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(4):not([colspan])::before { content:'Tooth#' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(5):not([colspan])::before { content:'Procedure' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(6):not([colspan])::before { content:'Notes' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(7):not([colspan])::before { content:'Value' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(8):not([colspan])::before { content:'Fee Paid' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(9):not([colspan])::before { content:'Balance' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(10):not([colspan])::before { content:'Status' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(11):not([colspan])::before { content:'Next Appointment' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(12):not([colspan])::before { content:'Chart' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(13):not([colspan])::before { content:'Payments' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+  #checkInfoModal.modal .treatment-table tbody td:nth-child(14):not([colspan])::before { content:'Manage' !important; display:block !important; position:static !important; width:auto !important; font-size:11px; font-weight:700; text-transform:uppercase; opacity:.7; margin-bottom:3px; }
+}
+</style>

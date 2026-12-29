@@ -962,3 +962,18 @@
             </div>
         </div>
     </div>
+<script>
+/* Keep an open date picker attached to its field while the page or a modal scrolls. */
+document.addEventListener('scroll', function () {
+    document.querySelectorAll('input').forEach(function (el) {
+        var fp = el._flatpickr;
+        if (!fp || !fp.isOpen) return;
+        var field = fp.altInput || el;
+        var box = field.getBoundingClientRect();
+        var area = field.closest('.adm-modal-body');
+        var view = area ? area.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+        if (box.bottom < view.top || box.top > view.bottom) fp.close();   // field scrolled away
+        else fp._positionCalendar();
+    });
+}, true);
+</script>
