@@ -418,6 +418,9 @@ class RemindersMixin:
                 for snap in q.limit(500).stream():
                     found[snap.id] = snap.to_dict() or {}
 
+            # Closed reminders the admin removed stay hidden.
+            found = {k: v for k, v in found.items() if not v.get("removed")}
+
             # Visits that were already treated are done: they leave the list.
             self._reminders_prune_completed(found)
 
@@ -684,6 +687,33 @@ class RemindersMixin:
             return jsonify({"success": True})
         except Exception as e:
             print("ADMIN REMINDERS CANCEL ERROR:", e)
+            return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
+
+    def admin_reminders_remove(self):
+        """Hide a closed (cancelled / rejected / expired) reminder. The document
+        is kept, so re-saving the treatment record cannot bring it back."""
+        if not session.get("admin_logged_in"):
+            return jsonify({"success": False, "message": "Unauthorized"}), 403
+        rid = str(request.form.get("id", "")).strip()
+        if not rid or "/" in rid:
+            return jsonify({"success": False, "message": "Missing reminder."}), 400
+        try:
+            ref = self._reminder_ref(rid)
+            snap = ref.get()
+            if not snap.exists:
+                return jsonify({"success": False, "message": "Reminder not found."}), 404
+            d = snap.to_dict() or {}
+            closed = d.get("status") in ("cancelled", "rejected", "expired")
+            if not closed:     # a braces patient's answer lives in the proposal
+                _pref, p = self._reminder_managed_prop(d)
+                closed = bool(p) and p.get("status") in ("cancelled", "rejected", "expired")
+            if not closed:
+                return jsonify({"success": False, "message": "Only closed reminders can be removed."}), 409
+            ref.update({"removed": True, "updated_at": datetime.now(UTC).isoformat(),
+                        "admin_seen": True})
+            return jsonify({"success": True})
+        except Exception as e:
+            print("ADMIN REMINDERS REMOVE ERROR:", e)
             return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
 
     def admin_reminders_open_times(self):
@@ -1182,6 +1212,7 @@ class RemindersMixin:
         r = self.app.route
         r("/admin/reminders")(self.admin_reminders)
         r("/admin/day_roster")(self.admin_day_roster)
+        r("/admin/reminders/remove", methods=["POST"])(self.admin_reminders_remove)
         r("/admin/reminders/count")(self.admin_reminders_count)
         r("/admin/reminders/open_times")(self.admin_reminders_open_times)
         r("/admin/reminders/seen", methods=["POST"])(self.admin_reminders_seen)

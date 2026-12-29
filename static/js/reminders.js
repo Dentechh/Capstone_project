@@ -246,8 +246,15 @@
             btn('Reschedule', '', function () { return icon('event_repeat'); }, function () { openReschedule(r); });
             btn('Cancel', 'delete', function () { return icon('close'); }, function () {
                 askConfirm('The ' + r.procedure + ' follow-up for ' + r.patient_name + ' (due ' + fmt(r.appointment_date) +
-                    ') will be removed from the list.').then(function (yes) {
+                    ') will be moved to Closed.').then(function (yes) {
                     if (yes) act('/admin/reminders/cancel', { id: r.id }, 'Reminder cancelled.');
+                });
+            });
+        }
+        if (CLOSED[r.status]) {
+            btn('Remove from list', 'delete', function () { return icon('close'); }, function () {
+                askConfirm('Remove this closed reminder for ' + r.patient_name + ' from the list?').then(function (yes) {
+                    if (yes) act('/admin/reminders/remove', { id: r.id }, 'Reminder removed.');
                 });
             });
         }
