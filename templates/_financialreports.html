@@ -1,4 +1,5 @@
 <style>
+    #finTopActions { display:flex; justify-content:center; margin:-12px 0 18px; } #finTopActions .financial-toolbar-actions { justify-content:center; }
     /* Procedure dropdown (Financial Reports). Light by default, body.dark-mode below. */
     .fin-proc-filter { position: relative; z-index: 20; margin: 2px 0 16px; }
     .fin-proc-dd { position: relative; display: inline-block; max-width: 100%; }
@@ -193,7 +194,36 @@
 </style>
 
 <div id="section-financialreports" class="content-section">
+
+<div id="finTopActions">
+                <div class="financial-toolbar-actions" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" id="payment-settings-btn" class="financial-download-btn"
+                        onclick="openPaymentSettings()">
+                        <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
+                        <span>Payment Settings</span>
+                    </button>
+                    <button type="button" id="download-financial-report-btn" class="financial-download-btn"
+                        onclick="downloadFinancialReportPDF()">
+                        <span class="material-symbols-rounded" aria-hidden="true">download</span>
+                        <span>Download Report</span>
+                    </button>
+                </div>
+</div>
             <div class="fin-box">
+            <div class="income-trend-card">
+                <div class="income-trend-header">
+                    <div>
+                        <h3>Income Trend</h3>
+                        <p>Revenue collected over time. Orthodontic braces are tracked separately below.</p>
+                    </div>
+                </div>
+<style>
+    /* Period buttons and filters on one line (wraps on narrow screens) */
+    .fin-one-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; margin-bottom:16px; }
+    .fin-one-row > .financial-period-toolbar { display:contents; }
+    .fin-one-row .period-btn-group, .fin-one-row > .fin-filter-row, .fin-one-row > .financial-nav { margin:0 !important; width:auto; max-width:100%; }
+</style>
+<div class="fin-one-row">
             <div class="financial-period-toolbar">
                 <div class="period-btn-group" role="group" aria-label="Report period">
                     <button type="button" class="period-btn" data-period="today"
@@ -220,18 +250,6 @@
                         onclick="loadFinancialChart('overall')">
                         <span class="material-symbols-rounded" aria-hidden="true">all_inclusive</span>
                         <span>Overall</span>
-                    </button>
-                </div>
-                <div class="financial-toolbar-actions" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                    <button type="button" id="payment-settings-btn" class="financial-download-btn"
-                        onclick="openPaymentSettings()">
-                        <span class="material-symbols-rounded" aria-hidden="true">qr_code_2</span>
-                        <span>Payment Settings</span>
-                    </button>
-                    <button type="button" id="download-financial-report-btn" class="financial-download-btn"
-                        onclick="downloadFinancialReportPDF()">
-                        <span class="material-symbols-rounded" aria-hidden="true">download</span>
-                        <span>Download Report</span>
                     </button>
                 </div>
             </div>
@@ -278,6 +296,7 @@
                     </div>
                 </div>
             </div>
+</div>
 
             <div class="metric-cards">
                 <div class="metric-card">
@@ -342,16 +361,6 @@
                     </div>
                 </div>
             </div>
-            </div>
-
-            <div class="fin-box">
-            <div class="income-trend-card">
-                <div class="income-trend-header">
-                    <div>
-                        <h3>Income Trend</h3>
-                        <p>Revenue collected over time. Orthodontic braces are tracked separately below.</p>
-                    </div>
-                </div>
 
                 <div class="income-chart-wrapper">
                     <canvas id="incomeChart"></canvas>
@@ -455,6 +464,7 @@
                     </div>
                 </div>
 
+<div class="fin-one-row">
                 <div class="financial-period-toolbar" style="margin-bottom:12px;">
                     <div class="period-btn-group" role="group" aria-label="Braces report period">
                         <button type="button" class="period-btn braces-period-btn" data-period="today"
@@ -500,6 +510,7 @@
                         <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>
                     </button>
                 </div>
+</div>
 
                 <div class="metric-cards" style="margin-bottom:16px;">
                     <div class="metric-card">

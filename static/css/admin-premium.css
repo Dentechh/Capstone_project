@@ -1,5 +1,6 @@
 /* Admin premium layer, Phases 1-3. Delete the <link> to undo. */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap');
 :root { --lx-gold:#c9a227; --lx-goldhi:#f3d77a; --lx-goldsoft:rgba(201,162,39,.38); --lx-navy:#0a2a5e; --lx-deep:#061a3d; }
 
 /* Sidebar: same navy as the patient header */
@@ -107,3 +108,178 @@ html body.dashboard-body #page-title { text-transform:uppercase; letter-spacing:
     display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; column-gap:20px; row-gap:8px; }
   html body.dashboard-body .top-header .header-title-group > * { margin-top:0; margin-bottom:0; }
 }
+
+/* ===== Premium pages ===== */
+html body {
+  --px-navy:#0a2a5e; --px-blue:#0d47a1; --px-gold:#c9a227; --px-line:rgba(201,162,39,.38);
+  --px-tint:rgba(201,162,39,.09); --px-ink:#0a2a5e; --px-surface:#fff;
+  --px-shadow:0 1px 2px rgba(10,42,94,.06),0 18px 40px -18px rgba(10,42,94,.28);
+}
+html body.dark-mode { --px-ink:#f3d77a; --px-surface:#121a2a; --px-shadow:0 18px 40px -18px rgba(0,0,0,.6); }
+
+/* ===== Serif headings, matching the patient side ===== */
+html body:not(#_a) :is(#page-title,.dashboard-subhead,.chart-header h3,.recent-header h3,.income-trend-header h3,
+  .activity-header h3,.appt-toolbar__title,.dc-panel-title,.dc-card-head h4,.co-name,.auth-card h2,.brand-name,
+  .chart-modal-header h3,.chart-view-heading h3,.cap-ask h3,.cl-dialog h3,.mg-dialog h3) {
+  font-family:'Playfair Display',Georgia,serif !important; }
+html body.dashboard-body .main-content :is(.dashboard-subhead,.chart-header h3,.recent-header h3,.income-trend-header h3,
+  .activity-header h3,.appt-toolbar__title,.dc-panel-title,.dc-card-head h4) { color:var(--px-ink); }
+
+/* Short gold rule under section headings */
+html body.dashboard-body .main-content .dashboard-subhead::after { content:""; display:block; width:56px; height:3px; margin-top:8px;
+  background:linear-gradient(90deg,var(--px-gold),transparent); }
+
+/* ===== Dashboard and reports: figures ===== */
+html body.dashboard-body .main-content :is(.metric-data h3,.mini-stat-data h3,.dc-stat-num,.co-stat__data) { font-variant-numeric:tabular-nums lining-nums; }
+html body.dashboard-body .main-content .metric-data h3 { font-size:clamp(24px,2.4vw,32px); letter-spacing:-.02em; color:var(--px-ink); }
+html body.dashboard-body .main-content .metric-icon,
+html body.dashboard-body .main-content .mini-stat-icon { border-radius:14px; box-shadow:0 0 0 1px var(--px-gold),0 0 0 5px rgba(201,162,39,.12); }
+html body.dashboard-body .main-content .metric-card--link { transition:box-shadow .2s,border-color .2s; }
+html body.dashboard-body .main-content .metric-card--link:hover { box-shadow:0 0 0 3px var(--px-line),var(--px-shadow); }
+html body.dashboard-body .main-content :is(.chart-header,.recent-header,.income-trend-header,.activity-header,.dc-card-head) {
+  border-bottom:1px solid var(--px-line); padding-bottom:12px; margin-bottom:14px; }
+
+/* Recent list */
+html body.dashboard-body .main-content .recent-item { border-bottom:1px solid var(--px-line); transition:background-color .15s; }
+html body.dashboard-body .main-content .recent-item:last-child { border-bottom:0; }
+html body.dashboard-body .main-content .recent-item:hover { background:var(--px-tint); }
+html body.dashboard-body .main-content .recent-avatar { border:2px solid var(--px-gold); }
+
+/* ===== Period switches and month pickers ===== */
+html body.dashboard-body .main-content :is(.period-btn-group,.proc-period-btn-group) {
+  display:inline-flex; flex-wrap:wrap; gap:4px; padding:4px; border:1px solid var(--px-line); border-radius:999px; background:var(--px-surface); }
+html body.dashboard-body .main-content :is(.period-btn,.proc-period-btn) { border:0; border-radius:999px; }
+html body.dashboard-body .main-content :is(.period-btn,.proc-period-btn).active {
+  background:linear-gradient(135deg,var(--px-blue),var(--px-navy)); color:#fff; box-shadow:inset 0 0 0 1px var(--px-gold); }
+html body.dashboard-body .main-content :is(.period-btn,.proc-period-btn).active * { color:#fff; }
+html body.dashboard-body .main-content :is(.fin-nav-btn,.proc-nav-btn) { border:1px solid var(--px-line); border-radius:50%; }
+html body.dashboard-body .main-content :is(.fin-nav-select,.proc-nav-select,.dc-month-select,.dentist-select,.fin-proc-trigger,.unpaid-proc-trigger,.activity-select-trigger) {
+  border:1px solid var(--px-line); border-radius:12px; }
+html body.dashboard-body .main-content :is(.fin-proc-panel,.unpaid-proc-panel,.activity-select-menu) {
+  border:1px solid var(--px-line); border-top:3px solid var(--px-gold); border-radius:14px; box-shadow:var(--px-shadow); }
+
+/* ===== Appointments, reports, activity tables ===== */
+html body.dashboard-body .main-content :is(.appointment-table-wrap,.unpaid-table-wrap,.activity-table-wrap) {
+  border:1px solid var(--px-line); border-radius:14px; overflow:auto; }
+html body.dashboard-body .main-content :is(.appointment-table,.unpaid-table,.activity-table) tbody td {
+  padding-top:14px; padding-bottom:14px; border-bottom:1px solid var(--px-line); vertical-align:middle; }
+html body.dashboard-body .main-content .num { font-variant-numeric:tabular-nums; }
+/* Shape only: accept, reschedule and decline keep their meaning colors */
+html body.dashboard-body .main-content :is(.appt-accept-btn,.appt-reschedule-btn,.appt-decline-btn) { border-radius:999px; }
+html body.dashboard-body .main-content .badge { border-radius:999px; font-weight:700; }
+
+/* ===== Doctor's calendar ===== */
+html body.dashboard-body .main-content :is(.doctor-cal-panel,.dc-block-panel,.dc-card,.dc-chart-wrap) {
+  border:1px solid var(--px-line); border-radius:18px; box-shadow:var(--px-shadow); }
+html body.dashboard-body .main-content .dc-block-panel { border-top:4px solid var(--px-gold); }
+html body.dashboard-body .main-content .dc-stat { border:1px solid var(--px-line); border-radius:14px; }
+html body.dashboard-body .main-content .dc-stat-num { color:var(--px-ink); }
+html body.dashboard-body .main-content .dc-range-btn { border-radius:999px; }
+html body.dashboard-body .main-content .dc-range-btn.primary { background:linear-gradient(135deg,var(--px-blue),var(--px-navy)); color:#fff; border:1px solid var(--px-gold); }
+
+/* ===== Clinic overview: the one bold piece ===== */
+html body.dashboard-body .main-content .co-banner { border:1px solid var(--px-gold); border-radius:22px; box-shadow:var(--px-shadow); }
+html body.dashboard-body .main-content .co-owner { border:1px solid var(--px-gold); border-radius:999px; }
+html body.dashboard-body .main-content .co-schedule { border:1px solid var(--px-line); border-top:4px solid var(--px-gold); border-radius:18px; }
+
+/* ===== Popups: merge, change login, confirm, charts, logout ===== */
+html body :is(.cl-dialog,.mg-dialog,.cap-ask) { border:1px solid var(--px-line); border-top:5px solid var(--px-gold); border-radius:22px;
+  background:var(--px-surface); color:inherit; box-shadow:0 40px 80px -30px rgba(6,24,58,.65); }
+html body:not(.dark-mode) :is(.cl-dialog,.mg-dialog,.cap-ask) { color:#1a1a1a; }
+html body.dark-mode :is(.cl-dialog,.mg-dialog,.cap-ask) { color:#e8eefb; }
+html body :is(.cl-dialog,.mg-dialog,.cap-ask)::backdrop { background:rgba(6,26,61,.65); backdrop-filter:blur(3px); }
+html body :is(.cl-dialog,.mg-dialog,.cap-ask) h3 { color:var(--px-ink); }
+html body :is(.cl-dialog,.mg-dialog) :is(input,select) { border:1px solid var(--px-line); border-radius:12px; background:var(--px-surface); color:inherit; }
+html body :is(.cl-dialog,.mg-dialog) :is(input,select):focus { border-color:var(--px-gold); box-shadow:0 0 0 4px rgba(201,162,39,.2); outline:none; }
+html body :is(.cl-btn,.cap-ask button) { border-radius:999px; border-color:var(--px-gold); background:transparent; color:var(--px-ink); }
+html body :is(.cl-btn.cl-main,.mg-btn.mg-main,.cap-ask button.cap-ok) {
+  background:linear-gradient(135deg,var(--px-blue),var(--px-navy)); color:#fff; border:1px solid var(--px-gold); }
+html body .mg-btn { border-radius:999px; }
+html body .mg-btn:not(.mg-main) { border-color:var(--px-gold); background:transparent; color:var(--px-ink); }
+html body .chart-view-toolbar { border-bottom:1px solid var(--px-line); }
+html body .chart-tool-btn { border-radius:10px; }
+html body .chart-tool-btn:hover { border-color:var(--px-gold); background:var(--px-tint); }
+html body #modal-download-pdf-btn { background:linear-gradient(135deg,var(--px-blue),var(--px-navy)) !important;
+  border:1px solid var(--px-gold) !important; border-radius:999px !important; }
+html body #logoutModal .unblock-modal-btn { border-radius:999px; }
+
+html body :is(button,select,input,[role=button]):focus-visible { outline:3px solid var(--px-gold); outline-offset:2px; }
+
+@media (max-width:768px) {
+  html body.dashboard-body .main-content :is(.period-btn-group,.proc-period-btn-group) { border-radius:16px; }
+  html body.dashboard-body .main-content :is(.doctor-cal-panel,.dc-block-panel,.dc-card,.co-banner,.co-schedule) { border-radius:14px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body.dashboard-body .main-content :is(.recent-item,.metric-card--link) { transition:none; }
+}
+
+
+/* ===== Premium pages, part 2 ===== */
+html body:not(#_a) :is(.set-card h3,.pd-header__name,.pd-panel-head__title,.pd-subsection__title,.chart-title,
+  .rem-dialog h3,.rs-card h2,.ep-head h2,.ep-head h3,.adm-modal-header h2,.adm-modal-header h3,.ps-head h2,.ps-head h3,.bk-card h3,.ci-head h3) {
+  font-family:'Playfair Display',Georgia,serif !important; }
+html body.dashboard-body .main-content :is(.set-card h3,.pd-panel-head__title,.pd-subsection__title,.chart-title) { color:var(--px-ink); }
+
+/* Shared: search, filters, tabs, paging */
+html body.dashboard-body .main-content :is(.filter-search,.search-input,.rem-select) { border:1px solid var(--px-line); border-radius:999px; }
+html body.dashboard-body .main-content .filter-search { padding-left:44px; }
+html body.dashboard-body .main-content :is(.rem-view.is-active,.rem-tab.active,.rem-tab.is-active,.filter-btn--sort.active) {
+  background:linear-gradient(135deg,var(--px-blue),var(--px-navy)); color:#fff; border-color:var(--px-gold); }
+html body.dashboard-body .main-content :is(.rem-view.is-active,.rem-tab.active,.rem-tab.is-active,.filter-btn--sort.active) * { color:inherit; }
+html body.dashboard-body .main-content :is(.rem-view,.rem-tab) { border-radius:999px; }
+html body.dashboard-body .main-content .mypatients-pagination button:disabled:not([id$=PrevBtn]):not([id$=NextBtn]) { box-shadow:inset 0 0 0 2px var(--px-gold); }
+
+/* My patients, records, reminders */
+html body.dashboard-body .main-content .rem-requests { border:1px solid var(--px-line); border-top:4px solid var(--px-gold); border-radius:18px; box-shadow:var(--px-shadow); }
+html body.dashboard-body .main-content .appointment-table tbody td { border-bottom:1px solid var(--px-line); }
+html body.dashboard-body .main-content .mp-actions button { border-radius:999px; }
+
+/* Patients data cards (beats the page's own inline styles) */
+html body.dashboard-body #patientsDataGrid .patient-card { border:1px solid var(--px-line) !important; border-top:4px solid var(--px-gold) !important; box-shadow:var(--px-shadow) !important; }
+html body.dashboard-body #patientsDataGrid .appt-card__name { font-family:'Playfair Display',Georgia,serif !important; }
+html body.dashboard-body #patientsDataGrid .pd-download-btn { border-color:var(--px-gold); border-radius:999px; }
+html body.dashboard-body #patientsDataPagination .filter-btn { border-radius:999px; border-color:var(--px-line); }
+html body.dashboard-body #patientsDataPagination :is(#patientsDataPrevBtn,#patientsDataNextBtn),
+html body.dashboard-body #patientsDataPageNumbers .filter-btn:disabled { background:linear-gradient(135deg,var(--px-blue),var(--px-navy)); border-color:var(--px-gold); color:#fff; }
+
+/* Patient record page */
+html body.dashboard-body .main-content .pd-header { border:1px solid var(--px-gold); border-radius:22px; box-shadow:var(--px-shadow); }
+html body.dashboard-body .main-content .pd-avatar { border:3px solid var(--px-gold); border-radius:50%; }
+html body.dashboard-body .main-content :is(.pd-info-panel,.pd-visits-panel,.action-palette,.chart-container) { border:1px solid var(--px-line); border-radius:18px; box-shadow:var(--px-shadow); }
+html body.dashboard-body .main-content :is(.pd-field,.pd-check) { border-bottom:1px solid var(--px-line); }
+html body.dashboard-body .main-content .pd-open-chart { border:1px solid var(--px-gold); border-radius:16px; }
+html body.dashboard-body .main-content .tool.active { box-shadow:0 0 0 2px var(--px-gold); }
+
+/* Settings */
+html body.dashboard-body .main-content .set-card__icon { border-radius:14px; box-shadow:0 0 0 1px var(--px-gold),0 0 0 5px rgba(201,162,39,.12); }
+html body.dashboard-body .main-content .set-card__head { border-bottom:1px solid var(--px-line); padding-bottom:14px; margin-bottom:16px; }
+html body.dashboard-body .main-content .set-count { border:1px solid var(--px-gold); border-radius:999px; }
+html body.dashboard-body .main-content .set-list li { border:1px solid var(--px-line); border-radius:12px; }
+
+/* Popups: booking, edit, delete, reschedule, reminders, payment */
+html body :is(.bk-card,.ep-card,.ci-danger-card,.rs-card,.rem-dialog__card,.ps-card,.adm-modal-box) {
+  border:1px solid var(--px-line); border-top:5px solid var(--px-gold); border-radius:22px; box-shadow:0 40px 80px -30px rgba(6,24,58,.65); }
+html body :is(.ep-head,.adm-modal-header,.ps-head) { border-bottom:1px solid var(--px-line); }
+html body :is(.bk-card,.ep-card,.rs-card,.rem-dialog__card,.ps-card,.adm-modal-box) :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { border-radius:12px; }
+html body :is(.bk-card,.ep-card,.rs-card,.rem-dialog__card,.ps-card,.adm-modal-box) :is(input,select,textarea):focus { border-color:var(--px-gold); box-shadow:0 0 0 4px rgba(201,162,39,.2); outline:none; }
+html body :is(.bk-btn,.ep-cancel,.ep-save,.ci-danger-cancel,.ci-danger-confirm,.rs-btn,.rem-btn,.ps-btn,.adm-nav-btn) { border-radius:999px; }
+html body :is(.rs-btn-primary,.rem-btn--primary,.ps-btn--save,.ep-save):not(:disabled) { background:linear-gradient(135deg,var(--px-blue),var(--px-navy)); color:#fff; border:1px solid var(--px-gold); }
+html body .adm-step.is-active .adm-step__num { background:linear-gradient(135deg,#f3d77a,var(--px-gold)); color:var(--px-navy); }
+
+
+/* ===== Premium pages, part 3: accepted patients, users, small popups ===== */
+html body.dashboard-body .main-content .patient-card { border:1px solid var(--px-line) !important; border-top:4px solid var(--px-gold) !important; box-shadow:var(--px-shadow) !important; }
+html body.dashboard-body .main-content .appt-card__name { font-family:'Playfair Display',Georgia,serif !important; }
+html body.dashboard-body .main-content .appt-card__head { border-bottom:1px solid var(--px-line); }
+html body.dashboard-body .main-content :is(.check-profile-btn,.appt-dentist-save) { border-radius:999px; }
+html body.dashboard-body .main-content .dentist-input { border:1px solid var(--px-line); }
+html body .um-del__card { border:1px solid var(--px-line); border-top:5px solid var(--px-gold); border-radius:22px; box-shadow:0 40px 80px -30px rgba(6,24,58,.65); }
+html body :is(.um-del__btn,.unblock-modal-btn) { border-radius:999px; }
+html body:not(#_a) #unblockConfirmModal h2 { font-family:'Playfair Display',Georgia,serif !important; }
+
+/* Clinic settings: card titles in all caps */
+html body.dashboard-body .main-content .set-card h3 { text-transform:uppercase; letter-spacing:.04em; }
+
+/* Unpaid procedure filters: no outer pill around the buttons */
+html body.dashboard-body .main-content .unpaid-card :is(.period-btn-group,.unpaid-toolbar > div:first-child,#unpaidRangeGroup) {
+  border:0 !important; background:transparent !important; box-shadow:none !important; padding:0 !important; }

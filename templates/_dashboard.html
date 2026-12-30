@@ -11,12 +11,20 @@
     @media (max-width: 900px) {
         #section-dashboard #dashboardPatientsBody { grid-template-columns: 1fr; }
     }
+    #procPeriodRow { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; margin-bottom:16px; }
+    #procPeriodRow > .proc-period-btn-group, #procPeriodRow > #procNav { margin:0 !important; width:auto; flex:0 0 auto; max-width:100%; }
 </style>
 <div id="section-dashboard" class="content-section">
                 {# Each stat card links to the tab it counts, so a number is a way in
                 rather than just a number. showSection() also highlights the sidebar,
                 retitles the page and lazy-loads that list, exactly as the sidebar
                 nav does. event.preventDefault() keeps the URL clean. #}
+<style>
+    /* Period buttons and date picker on one line (wraps on narrow screens) */
+    #dashPeriodRow { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; margin-bottom:16px; }
+    #dashPeriodRow > .financial-period-toolbar, #dashPeriodRow > #dashboardNav { margin:0 !important; width:auto; flex:0 0 auto; max-width:100%; }
+</style>
+<div id="dashPeriodRow">
             <div class="financial-period-toolbar" style="margin-bottom:12px;">
                 <div class="period-btn-group" role="group" aria-label="Dashboard report period">
                     <button type="button" class="period-btn dashboard-period-btn active" data-period="today"
@@ -63,6 +71,7 @@
                     <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>
                 </button>
             </div>
+</div>
             <div class="metric-cards">
                 <a class="metric-card metric-card--link" href="#section-WeeklyClients"
                     onclick="event.preventDefault(); showSection('WeeklyClients');"
@@ -213,6 +222,7 @@
                 <h2 class="dashboard-subhead">Reporting Period</h2>
                 <p class="dashboard-subhead__hint">Applies to both procedure charts</p>
             </div>
+<div id="procPeriodRow">
             <div class="proc-period-btn-group" role="group" aria-label="Procedure chart period">
                 <button type="button" class="proc-period-btn" data-period="today"
                     onclick="loadProcedureCharts('today')">
@@ -255,6 +265,7 @@
                     <span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>
                 </button>
             </div>
+</div>
 
             <div class="dashboard-charts" style="margin-top:24px;">
                 <div class="chart-card">

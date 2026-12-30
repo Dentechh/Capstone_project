@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{{ (staff_role|title ~ ' Profile') if is_staff else 'Patient Profile' }} | Capizona Dental</title>
+        <title>{{ (staff_role|title ~ ' Profile') if is_staff else 'Patient Profile' }} | Capizonda Dental</title>
         <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo_lightMode.png') }}?v=2">
         <link href="https://fonts.googleapis.com/css2?family=Kumbh+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
         <link rel="stylesheet"
@@ -147,7 +147,8 @@
                 method: "POST",
 
                 headers: {
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token() }}"
                 },
 
                 body: JSON.stringify({
@@ -4928,6 +4929,8 @@ window.addEventListener('DOMContentLoaded', function () {
     var target = document.getElementById('cardReligion');
     if (!source || !target) return;
     function copy() {
+        // While editing, the source holds inputs and every dropdown option: keep the saved value.
+        if (source.firstElementChild) return;
         var value = source.textContent.trim();
         target.textContent = value && value !== '-' && value !== '—' ? value : 'Not set';
     }

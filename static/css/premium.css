@@ -215,3 +215,15 @@ html body .top-header .hamburger span { background: #f0d478; }
   html body .top-header .nav-links > li > a.active { background: linear-gradient(135deg, #f3d77a, var(--gold)); }
   html body .top-header .nav-links > li > a.active, html body .top-header .nav-links > li > a.active * { color: var(--navy); -webkit-text-fill-color: var(--navy); }
 }
+
+/* ===== Inner pages: about, service, location, legal, staff ===== */
+body :is(.dr-name,.section-title,.service-hero h1,.service-section-title,.location-header h1,.panel-header h2,.info-card h3,.cta-card h2,.legal-container h1,.legal-container h2,.pt-panel-label) {
+  font-family: 'Playfair Display', Georgia, serif; text-wrap: balance; }
+body :is(.dr-tile,.dr-highlight,.map-panel,.info-card,.service-section,.service-benefits,.contact-card,.staff-tile) {
+  border: 1px solid var(--gold-soft); border-radius: 18px; box-shadow: var(--lux-shadow); }
+body :is(.info-card,.service-benefits,.contact-card) { border-top: 4px solid var(--gold); }
+body :is(.dr-tile-icon,.dr-highlight-icon,.panel-icon) { box-shadow: 0 0 0 1px var(--gold), 0 0 0 5px rgba(201,162,39,.12); }
+body .dr-image-box img { border: 3px solid var(--gold); border-radius: 22px; }
+body :is(.cta-card,.service-cta-box) { border: 1px solid var(--gold); border-radius: 22px; box-shadow: 0 30px 60px -24px rgba(6,24,58,.5); }
+body .legal-container { border: 1px solid var(--gold-soft); border-top: 5px solid var(--gold); border-radius: 22px; box-shadow: var(--lux-shadow); }
+body :is(.btn-directions,.btn-back,.btn-primary,.staff-btn) { border: 1px solid var(--gold); border-radius: 999px; }
