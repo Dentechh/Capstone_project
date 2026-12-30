@@ -24,7 +24,7 @@
     padding: 32px 36px;
     margin-bottom: 24px;
     color: #fff;
-    background: linear-gradient(135deg, #0d3f9e 0%, #1f63d8 55%, #4a90f2 100%);
+    background: linear-gradient(#0a2a5e, #0a2a5e);
     box-shadow: 0 10px 30px rgba(13, 63, 158, .28);
     border: 1px solid rgba(255, 255, 255, .25);
 }
@@ -241,7 +241,7 @@ body.dark-mode .co-banner .co-notice--warn {
 .co-banner {
     background:
         radial-gradient(circle at 12% -10%, rgba(255, 255, 255, .18), transparent 45%),
-        linear-gradient(135deg, #0d3f9e 0%, #1f63d8 55%, #4a90f2 100%);
+        linear-gradient(#0a2a5e, #0a2a5e);
 }
 .co-greeting { letter-spacing: .02em; text-transform: none; }
 .co-name { letter-spacing: -.01em; }
@@ -294,7 +294,7 @@ body.dark-mode .co-skel--light {
 .co-pick:hover { transform: translateY(-1px); border-color: #1f63d8; }
 .co-pick:focus-visible { outline: 3px solid rgba(13, 63, 158, .4); outline-offset: 2px; }
 .co-pick[aria-pressed="true"] {
-    background: linear-gradient(135deg, #1565c0, #0d3f9e);
+    background: linear-gradient(#0a2a5e, #0a2a5e);
     border-color: transparent; color: #fff;
     box-shadow: 0 6px 16px rgba(13, 63, 158, .3);
 }
@@ -306,7 +306,7 @@ body.dark-mode .co-skel--light {
 /* "All dentists" stacks the pages again; show the clinic-wide notices once, on the first */
 .co-all .co-dentist:not(:first-of-type) .co-notices { display: none; }
 body.dark-mode .co-pick { background: #131a26; border-color: #25324a; color: #8ab4ff; }
-body.dark-mode .co-pick[aria-pressed="true"] { background: linear-gradient(135deg, #1565c0, #0d3f9e); border-color: transparent; color: #fff; }
+body.dark-mode .co-pick[aria-pressed="true"] { background: linear-gradient(#0a2a5e, #0a2a5e); border-color: transparent; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .co-pick { transition: none; } }
 /* ---------- Available slots (built by slot-limit.js) ---------- */
 .co-slots { margin-top: 24px; }
@@ -326,7 +326,7 @@ body.dark-mode .co-pick[aria-pressed="true"] { background: linear-gradient(135de
 .co-slots .co-slots__nav button:hover, .co-slots .co-slots__date:hover { border-color: #1f63d8; background: #e3edff; }
 .co-slots .co-slots__nav button:focus-visible, .co-slots .co-slots__date:focus-visible { outline: 3px solid rgba(13, 63, 158, .4); outline-offset: 2px; }
 .co-slots__meter { height: 8px; margin: 14px 0 18px; border-radius: 999px; background: #e3edff; overflow: hidden; }
-.co-slots__meter i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, #1565c0, #4a90f2); transition: width .35s ease; }
+.co-slots__meter i { display: block; width: 0; height: 100%; background: linear-gradient(#0a2a5e, #0a2a5e); transition: width .35s ease; }
 .co-slots__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
 .co-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border-radius: 14px; border: 1px solid #dbe6fb; border-top: 4px solid var(--slot); background: var(--tint); --slot: #16a34a; --tint: #f0fdf4; --ink: #166534; }
 .co-slot.is-few { --slot: #f59e0b; --tint: #fffbeb; --ink: #92400e; }

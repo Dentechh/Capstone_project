@@ -2,12 +2,12 @@
 (function () {
     if (!window.Chart) return;
     var dark = function () { return document.body.classList.contains('dark-mode'); };
-    var NAVY = ['#1e5bb8', '#0a2a5e'], GOLD = ['#f3d77a', '#c9a227'],
-        SKY = ['#9cc3ff', '#4f86d9'];
+    var NAVY = ['#0a2a5e', '#0a2a5e'], GOLD = ['#c9a227', '#c9a227'],
+        SKY = ['#6fa0e8', '#6fa0e8'];
     var REVENUE = /revenue|income/i;
 
     var d = Chart.defaults;
-    d.font.family = "'Inter', system-ui, sans-serif";
+    d.font.family = "'Source Sans 3', system-ui, sans-serif";
     d.font.weight = '600';
     d.plugins.legend.labels.usePointStyle = true;
     d.plugins.legend.labels.padding = 18;

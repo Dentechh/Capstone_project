@@ -647,7 +647,7 @@
 
 #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected,
 #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected:hover {
-    background: linear-gradient(135deg, #0d47a1 0%, #1e63cd 100%) !important;
+    background: linear-gradient(#0a2a5e, #0a2a5e) !important;
     border-color: transparent !important;
     transform: none !important;
 }
@@ -679,7 +679,7 @@
 
 #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected.dc-day-full,
 #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected.dc-day-partial {
-    background: linear-gradient(135deg, #0d47a1 0%, #1e63cd 100%) !important;
+    background: linear-gradient(#0a2a5e, #0a2a5e) !important;
 }
 
 #section-doctorscalendar .doctor-cal-panel .dc-day-tag {
@@ -760,7 +760,7 @@ body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selecte
 body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected:hover,
 body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected.dc-day-full,
 body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected.dc-day-partial {
-    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+    background: linear-gradient(#0a2a5e, #0a2a5e) !important;
     border-color: transparent !important;
 }
 
@@ -931,3 +931,165 @@ body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.flatpic
     body.dark-mode #section-doctorscalendar .dc-card {
         background: #131a26 !important; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
     }
+
+/* ==========================================================================
+   CALENDAR MATCHED TO THE ADMIN THEME (navy header bar + gold active item)
+   Keep this block last. The ID selectors override older blue styles.
+   ========================================================================== */
+#section-doctorscalendar .doctor-cal-panel { --cal-navy:#0a2a5e; --cal-gold:#c9a227; --cal-line:#dde3ec; }
+
+#section-doctorscalendar .doctor-cal-panel .flatpickr-calendar {
+    border:0 !important; box-shadow:none !important; border-radius:12px !important; background:transparent !important;
+}
+#section-doctorscalendar .doctor-cal-panel .flatpickr-months {
+    background:var(--cal-navy) !important; border-radius:12px !important; padding:0 !important;
+    height:68px !important; align-items:center;
+}
+#section-doctorscalendar .doctor-cal-panel .flatpickr-month { background:transparent !important; height:68px !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-current-month { top:17px !important; height:34px !important; padding:0 !important; }
+#section-doctorscalendar .doctor-cal-panel .adm-month-dd,
+#section-doctorscalendar .doctor-cal-panel .flatpickr-current-month .cur-month,
+#section-doctorscalendar .doctor-cal-panel .flatpickr-current-month input.cur-year {
+    font-family:'Libre Franklin',sans-serif !important; font-size:20px !important; font-weight:700 !important;
+    text-transform:none !important; letter-spacing:0 !important; color:#fff !important;
+}
+/* Arrows: same bordered buttons as the icon box in the page header */
+#section-doctorscalendar .doctor-cal-panel .flatpickr-prev-month,
+#section-doctorscalendar .doctor-cal-panel .flatpickr-next-month {
+    top:14px !important; width:40px !important; height:40px !important; padding:0 !important; box-sizing:border-box;
+    display:flex !important; align-items:center; justify-content:center;
+    border:1px solid rgba(255,255,255,.35); border-radius:10px;
+}
+#section-doctorscalendar .doctor-cal-panel .flatpickr-prev-month { left:14px !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-next-month { right:14px !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-prev-month:hover,
+#section-doctorscalendar .doctor-cal-panel .flatpickr-next-month:hover { background:rgba(255,255,255,.14); }
+
+#section-doctorscalendar .doctor-cal-panel .flatpickr-weekdays,
+#section-doctorscalendar .doctor-cal-panel span.flatpickr-weekday { background:transparent !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-weekdays { height:auto !important; margin-top:10px; }
+#section-doctorscalendar .doctor-cal-panel span.flatpickr-weekday {
+    color:#4b5a70 !important; font-size:14px !important; font-weight:600 !important;
+    text-transform:none !important; letter-spacing:0 !important;
+}
+#section-doctorscalendar .doctor-cal-panel .flatpickr-days { padding:8px 0 0 !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day {
+    border:1px solid var(--cal-line) !important; border-radius:10px !important; box-shadow:none !important;
+    color:var(--cal-navy) !important; font-size:16px !important; transform:none !important;
+}
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day:hover { background:#f3f6fb !important; border-color:var(--cal-navy) !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.today { border:2px solid var(--cal-navy) !important; background:#fff !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected,
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected:hover,
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected.dc-day-full,
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected.dc-day-partial {
+    background:var(--cal-gold) !important; border-color:var(--cal-gold) !important; color:var(--cal-navy) !important;
+}
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.selected .dc-day-tag { color:var(--cal-navy) !important; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.prevMonthDay:not(.dc-day-full):not(.dc-day-partial),
+#section-doctorscalendar .doctor-cal-panel .flatpickr-day.nextMonthDay:not(.dc-day-full):not(.dc-day-partial) {
+    background:transparent !important; border-color:transparent !important; color:#a7b1c0 !important;
+}
+#section-doctorscalendar .dc-panel-title,
+#section-doctorscalendar .dc-card-head h4,
+#section-doctorscalendar .dc-date,
+#section-doctorscalendar .dc-stat-num { color:#0a2a5e; font-family:'Libre Franklin',sans-serif; }
+
+/* Dark mode */
+body.dark-mode #section-doctorscalendar .doctor-cal-panel { --cal-line:#2f3b52; }
+body.dark-mode #section-doctorscalendar .doctor-cal-panel span.flatpickr-weekday { color:#aab6c8 !important; }
+body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day:not(.selected) { color:#e2e8f0 !important; }
+body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day:hover:not(.selected) { background:#1e293b !important; border-color:#8fa3c4 !important; }
+body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.today:not(.selected) { background:#1b2740 !important; border-color:var(--cal-gold) !important; }
+body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.prevMonthDay,
+body.dark-mode #section-doctorscalendar .doctor-cal-panel .flatpickr-day.nextMonthDay { color:#56637a !important; }
+body.dark-mode #section-doctorscalendar .dc-panel-title,
+body.dark-mode #section-doctorscalendar .dc-card-head h4,
+body.dark-mode #section-doctorscalendar .dc-date,
+body.dark-mode #section-doctorscalendar .dc-stat-num { color:#cfe0ff; }
+#section-doctorscalendar .doctor-cal-panel .flatpickr-monthDropdown-months {
+    font-family:'Libre Franklin',sans-serif !important; font-size:20px !important; font-weight:700 !important;
+    color:#fff !important; background:#0a2a5e !important;
+}
+
+/* Year was clipped: the box was too narrow for the 20px font */
+#section-doctorscalendar .doctor-cal-panel .flatpickr-current-month .numInputWrapper {
+    width:84px !important; overflow:visible !important;
+}
+#section-doctorscalendar .doctor-cal-panel .flatpickr-current-month input.cur-year {
+    width:100% !important; padding:0 16px 0 4px !important; box-sizing:border-box !important;
+}
+
+/* ---- Block days, past closures, Who is booked: match the theme ---- */
+#section-doctorscalendar .dc-range {
+    background:#fff !important; border:1px solid #dde3ec !important; border-radius:12px !important; box-shadow:none;
+}
+#section-doctorscalendar #blockRangeCard.dc-range { border:0 !important; box-shadow:0 10px 28px rgba(15,23,42,.25) !important; }
+#section-doctorscalendar .dc-range>summary {
+    font-family:'Libre Franklin',sans-serif !important; font-size:17px !important; font-weight:700 !important; color:#0a2a5e !important;
+}
+#section-doctorscalendar .dc-range>summary * { color:#0a2a5e !important; }
+#section-doctorscalendar .dc-date-alt,
+#section-doctorscalendar .dc-range input[type="text"],
+#section-doctorscalendar input[type="date"] {
+    border:1px solid #c5cfdd !important; border-radius:10px !important; background:#fff !important; box-shadow:none;
+    font-family:'Source Sans 3',sans-serif !important;
+}
+#section-doctorscalendar .dc-date-alt:focus,
+#section-doctorscalendar .dc-range input[type="text"]:focus,
+#section-doctorscalendar input[type="date"]:focus { border-color:#0a2a5e !important; outline:2px solid #c9a227 !important; outline-offset:1px; }
+#section-doctorscalendar .dc-range input[type="checkbox"] { accent-color:#0a2a5e; }
+#section-doctorscalendar .dc-range button {
+    border-radius:999px !important; box-shadow:none !important; text-transform:none !important; letter-spacing:0 !important;
+    font-family:'Source Sans 3',sans-serif !important; font-size:15px !important; font-weight:700 !important;
+}
+#section-doctorscalendar .dc-range-actions>button:first-child {
+    background:#0a2a5e !important; border:1px solid #0a2a5e !important; color:#fff !important;
+}
+#section-doctorscalendar .dc-range-actions>button:first-child:hover { background:#123a78 !important; }
+body.dark-mode #section-doctorscalendar .dc-range { background:#131a26 !important; border-color:#2f3b52 !important; }
+body.dark-mode #section-doctorscalendar .dc-range>summary,
+body.dark-mode #section-doctorscalendar .dc-range>summary * { color:#cfe0ff !important; }
+body.dark-mode #section-doctorscalendar .dc-date-alt,
+body.dark-mode #section-doctorscalendar .dc-range input[type="text"],
+body.dark-mode #section-doctorscalendar input[type="date"] {
+    background:#0f172a !important; border-color:#475569 !important; color:#e2e8f0 !important; color-scheme:dark;
+}
+
+/* ---- Who Is Booked ---- */
+#section-doctorscalendar #dayRoster { margin-top:24px; padding:22px; }
+#section-doctorscalendar #dayRoster .dc-roster-date { width:auto; }
+.dc-roster-stats { display:flex; flex-wrap:wrap; border-bottom:1px solid #dde3ec; padding-bottom:14px; }
+.dc-roster-stats>div { padding:0 24px; border-left:1px solid #dde3ec; }
+.dc-roster-stats>div:first-child { padding-left:0; border-left:0; }
+.dc-roster-stats strong { display:block; font:700 22px 'Libre Franklin',sans-serif; color:#0a2a5e; }
+.dc-roster-stats span { font-size:13px; color:#4b5a70; }
+.dc-roster-wrap { overflow-x:auto; }
+.dc-roster-table { width:100%; border-collapse:collapse; font-size:14px; }
+.dc-roster-table th { background:#0a2a5e; color:#fff; text-align:left; padding:11px 14px; }
+.dc-roster-table td { padding:11px 14px; border-bottom:1px solid #dde3ec; color:#1e293b; }
+.dc-roster-table tbody:empty { display:none; }
+body.dark-mode .dc-roster-stats, body.dark-mode .dc-roster-stats>div, body.dark-mode .dc-roster-table td { border-color:#2f3b52; }
+body.dark-mode .dc-roster-stats strong { color:#cfe0ff; }
+body.dark-mode .dc-roster-stats span { color:#aab6c8; }
+body.dark-mode .dc-roster-table td { color:#e2e8f0; }
+
+/* ---- Every table: capital first letter of each word (emails excluded) ---- */
+.dashboard-body table th, .dashboard-body table td { text-transform:capitalize !important; }
+.dashboard-body table td.keep-case, .dashboard-body table td.keep-case * { text-transform:none !important; }
+
+.dc-roster-day { font-size:14px; color:#4b5a70; }
+.dc-roster-nav { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.dc-roster-nav button { height:40px; min-width:40px; padding:0 14px; border:1px solid #c5cfdd; border-radius:10px; background:#fff; color:#0a2a5e; font:700 14px 'Source Sans 3',sans-serif; cursor:pointer; }
+.dc-roster-nav button:hover { border-color:#0a2a5e; background:#f3f6fb; }
+.dc-roster-hours { display:grid; grid-template-columns:repeat(auto-fit,minmax(86px,1fr)); gap:8px; margin:4px 0 16px; }
+.dc-roster-hours>div { padding:9px 10px; border:1px solid #dde3ec; border-radius:10px; }
+.dc-roster-hours strong { display:block; font-size:14px; color:#0a2a5e; }
+.dc-roster-hours span { font-size:12.5px; color:#4b5a70; }
+.dc-roster-hours>.is-part { background:#fbf3da; border-color:#c9a227; }
+.dc-roster-hours>.is-full { background:#0a2a5e; border-color:#0a2a5e; }
+.dc-roster-hours>.is-full strong, .dc-roster-hours>.is-full span { color:#fff; }
+body.dark-mode .dc-roster-nav button { background:#0f172a; border-color:#475569; color:#e2e8f0; }
+body.dark-mode .dc-roster-hours>div { border-color:#2f3b52; }
+body.dark-mode .dc-roster-hours strong, body.dark-mode .dc-roster-hours span, body.dark-mode .dc-roster-day { color:#e2e8f0; }
+body.dark-mode .dc-roster-hours>.is-part { background:#3b3116; }

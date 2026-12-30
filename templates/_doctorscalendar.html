@@ -106,6 +106,107 @@
                     </section>
                 </div>
 
+    <section class="dc-card" id="dayRoster">
+        <div class="dc-card-head">
+            <div><h4>Who Is Booked</h4><span id="rosterDay" class="dc-roster-day"></span></div>
+            <div class="dc-roster-nav">
+                <button type="button" id="rosterPrev" aria-label="Previous day">&lsaquo;</button>
+                <button type="button" id="rosterToday">Today</button>
+                <button type="button" id="rosterNext" aria-label="Next day">&rsaquo;</button>
+                <input type="date" id="rosterDate" class="dc-input dc-roster-date" aria-label="Booking date" autocomplete="off">
+            </div>
+        </div>
+        <div id="rosterStats" class="dc-roster-stats"></div>
+        <div id="rosterHours" class="dc-roster-hours"></div>
+        <p id="rosterSummary" class="dc-summary" aria-live="polite"></p>
+        <div class="dc-roster-wrap">
+            <table class="dc-roster-table">
+                <thead><tr><th>Time</th><th>Patient</th><th>Service</th><th>Dentist</th><th>Booking</th></tr></thead>
+                <tbody id="rosterList"></tbody>
+            </table>
+        </div>
+    </section>
+    <script>
+    (function () {
+        var input = document.getElementById('rosterDate'), sum = document.getElementById('rosterSummary'),
+            list = document.getElementById('rosterList'), title = document.getElementById('blockPanelDate'), seq = 0,
+            stats = document.getElementById('rosterStats');
+        var names = { manual: 'Manual', followup: 'Follow-up', auto: 'Auto', held: 'Held' };
+        function ymd(d) { return d.toLocaleDateString('en-CA'); }
+        var hours = document.getElementById('rosterHours'), day = document.getElementById('rosterDay');
+        function clock(t) {
+            var m = /^(\d{1,2}):(\d{2})/.exec(t || '');
+            return m ? ((+m[1] % 12) || 12) + ':' + m[2] + (+m[1] < 12 ? ' AM' : ' PM') : t;
+        }
+        function load() {
+            var picked = new Date(input.value + 'T00:00:00');
+            day.textContent = (input.value === ymd(new Date()) ? 'Today, ' : '') +
+                picked.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            hours.textContent = '';
+            var mine = ++seq;
+            list.textContent = ''; stats.textContent = ''; sum.textContent = 'Loading…';
+            fetch('/admin/day_roster?date=' + input.value, { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (mine !== seq) return;
+                    if (!d.success) { sum.textContent = d.message; return; }
+                    var n = { manual: 0, followup: 0, auto: 0, held: 0 };
+                    d.people.forEach(function (p) {
+                        n[p.source]++;
+                        var row = list.insertRow();
+                        [clock(p.time) || 'No open slot', p.name, p.service, p.dentist,
+                            names[p.source] + (p.pending ? ' (Pending)' : '')].forEach(function (v) {
+                            row.insertCell().textContent = v || '—';
+                        });
+                    });
+                    [['Booked', d.people.length + ' of ' + d.capacity]].concat(Object.keys(n).map(function (k) {
+                        return [names[k], n[k]];
+                    })).forEach(function (s) {
+                        var tile = document.createElement('div'), num = document.createElement('strong'),
+                            label = document.createElement('span');
+                        num.textContent = s[1]; label.textContent = s[0];
+                        tile.append(num, label); stats.appendChild(tile);
+                    });
+                    sum.textContent = d.people.length ? '' : 'No bookings on this date.';
+                    var per = Math.round(d.capacity / 9);
+                    for (var h = 9; h <= 17 && per; h++) {
+                        var taken = d.people.filter(function (p) { return parseInt(p.time, 10) === h; }).length;
+                        var box = document.createElement('div'), time = document.createElement('strong'),
+                            state = document.createElement('span');
+                        time.textContent = clock(h + ':00').replace(':00', '');
+                        state.textContent = taken >= per ? 'Full' : taken + ' of ' + per;
+                        box.className = taken >= per ? 'is-full' : taken ? 'is-part' : '';
+                        box.append(time, state); hours.appendChild(box);
+                    }
+                })
+                .catch(function () { if (mine === seq) sum.textContent = 'Could not load bookings.'; });
+        }
+        function show(date) { input.value = ymd(date); load(); }
+        function step(by) {
+            var d = new Date(input.value + 'T00:00:00');
+            d.setDate(d.getDate() + by); show(d);
+        }
+        input.value = ymd(new Date());
+        document.getElementById('rosterPrev').addEventListener('click', function () { step(-1); });
+        document.getElementById('rosterNext').addEventListener('click', function () { step(1); });
+        document.getElementById('rosterToday').addEventListener('click', function () { show(new Date()); });
+        input.addEventListener('change', function () { if (input.value) load(); });
+        // Follow the date clicked on the calendar.
+        if (title) new MutationObserver(function () {
+            var d = new Date(title.textContent);
+            if (!isNaN(d) && /\d{4}/.test(title.textContent)) { input.value = ymd(d); load(); }
+        }).observe(title, { childList: true, characterData: true, subtree: true });
+        // Load when the calendar page is opened.
+        // Every time the page is opened, start again on today.
+        var shown = false;
+        new IntersectionObserver(function (entries) {
+            var visible = entries[entries.length - 1].isIntersecting;
+            if (visible && !shown) show(new Date());
+            shown = visible;
+        }).observe(document.getElementById('section-doctorscalendar'));
+    })();
+    </script>
+
                 <section class="dc-card dc-closures">
                     <div class="dc-card-head">
                         <h4>Closure summary</h4>
@@ -152,51 +253,6 @@
                 </section>
             </section>
         
-    <div class="dc-card" id="dayRoster" style="margin-top:24px;padding:22px">
-        <h4 style="margin:0 0 10px">Who is booked
-            <input type="date" id="rosterDate" class="dc-input" style="width:auto;margin-left:8px"></h4>
-        <p id="rosterSummary" aria-live="polite"></p>
-        <div id="rosterList"></div>
-    </div>
-    <script>
-    (function () {
-        var input = document.getElementById('rosterDate'), sum = document.getElementById('rosterSummary'),
-            list = document.getElementById('rosterList'), title = document.getElementById('blockPanelDate'), seq = 0;
-        var names = { manual: 'Manual', followup: 'Follow-up', auto: 'Auto', held: 'Held' };
-        function ymd(d) { return d.toLocaleDateString('en-CA'); }
-        function load() {
-            var mine = ++seq;
-            list.textContent = ''; sum.textContent = 'Loading…';
-            fetch('/admin/day_roster?date=' + input.value, { credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    if (mine !== seq) return;
-                    if (!d.success) { sum.textContent = d.message; return; }
-                    var n = { manual: 0, followup: 0, auto: 0, held: 0 };
-                    d.people.forEach(function (p) {
-                        n[p.source]++;
-                        var row = document.createElement('p');
-                        row.textContent = [p.time || 'No open slot', p.name, p.service, p.dentist,
-                            names[p.source] + (p.pending ? ' (pending)' : '')].filter(Boolean).join(' · ');
-                        list.appendChild(row);
-                    });
-                    sum.textContent = d.people.length + ' of ' + d.capacity + ' slots: ' +
-                        Object.keys(n).map(function (k) { return n[k] + ' ' + names[k].toLowerCase(); }).join(', ');
-                })
-                .catch(function () { if (mine === seq) sum.textContent = 'Could not load bookings.'; });
-        }
-        input.value = ymd(new Date());
-        input.addEventListener('change', function () { if (input.value) load(); });
-        // Follow the date clicked on the calendar.
-        if (title) new MutationObserver(function () {
-            var d = new Date(title.textContent);
-            if (!isNaN(d) && /\d{4}/.test(title.textContent)) { input.value = ymd(d); load(); }
-        }).observe(title, { childList: true, characterData: true, subtree: true });
-        // Load when the calendar page is opened.
-        function opened() { if (location.hash === '#doctorscalendar') load(); }
-        window.addEventListener('hashchange', opened); opened();
-    })();
-    </script>
 </div>
 
 <style>

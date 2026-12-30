@@ -1,6 +1,7 @@
 ﻿import base64
 import hashlib
 import hmac
+import io
 import os
 import random
 import re
@@ -49,6 +50,7 @@ from google.auth.transport import requests as google_requests
 from google.cloud import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 from google.oauth2 import id_token
+from PIL import Image, ImageOps
 
 import firebase
 from cache_store import SimpleCache
@@ -582,7 +584,7 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             "/admin/patient_avatar",
             # Writes that never touch Approve / appointments. Clearing the
             # snapshots for these (every patient login!) forced full rescans.
-            "/login", "/google-auth", "/sign-up", "/upload_profile_pic",
+            "/login", "/google-auth", "/sign-up", "/upload_profile_pic", "/remove_profile_pic",
             "/archive_clinic_notice", "/unarchive_clinic_notice",
             "/archive_schedule_notification", "/unarchive_schedule_notification",
             "/delete_schedule_notification", "/admin/payment_settings",
@@ -4645,7 +4647,7 @@ setTimeout(go,3000);})();
             # UPDATE AVATAR on their profile.
             google_picture = str(google_account.get("picture") or "").strip()
             current_pic = str(existing_data.get("profile_pic") or "").strip()
-            if google_picture.startswith("https://") and (
+            if google_picture.startswith("https://") and not existing_data.get("profile_pic_removed") and (
                 not current_pic or "googleusercontent.com" in current_pic
             ):
                 update_data["profile_pic"] = re.sub(
@@ -9715,32 +9717,34 @@ setTimeout(go,3000);})();
             if file.filename == '':
                 return jsonify({"success": False, "message": "No file selected"}), 400
             
-            allowed_extensions = {'png', 'jpg', 'jpeg', 'gif'}
-            filename = file.filename
-            ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
-            
-            if ext not in allowed_extensions:
-                return jsonify({"success": False, "message": "Invalid file type. Please upload PNG, JPG, or GIF."}), 400
-            
+            # Re-save every upload as a small square JPEG, so a huge, sideways
+            # or damaged phone photo can never break the page.
+            data = file.read(10 * 1024 * 1024 + 1)
+            if len(data) > 10 * 1024 * 1024:
+                return jsonify({"success": False, "message": "That photo is too large (10 MB max)."}), 400
+            try:
+                image = Image.open(io.BytesIO(data))
+                image = ImageOps.exif_transpose(image).convert("RGBA")
+                flat = Image.new("RGB", image.size, "white")
+                flat.paste(image, mask=image.getchannel("A"))
+                flat = ImageOps.fit(flat, (512, 512))
+            except Exception:
+                return jsonify({"success": False, "message": "That file is not a readable picture."}), 400
+
             save_folder = os.path.join("static", "profile_pics")
             os.makedirs(save_folder, exist_ok=True)
-            
-            new_filename = f"{uid}.{ext}"
-            filepath = os.path.join(save_folder, new_filename)
-            
+            new_filename = f"{uid}.jpg"
+            flat.save(os.path.join(save_folder, new_filename), "JPEG", quality=88)
             for old_file in os.listdir(save_folder):
-                if old_file.startswith(uid + "."):
-                    old_path = os.path.join(save_folder, old_file)
-                    if old_path != filepath:
-                        os.remove(old_path)
-            
-            file.save(filepath)
-            
-            profile_pic_url = f"/static/profile_pics/{new_filename}"
+                if old_file.startswith(uid + ".") and old_file != new_filename:
+                    os.remove(os.path.join(save_folder, old_file))
+
+            # ?v= makes phones and other devices load the new picture
+            profile_pic_url = f"/static/profile_pics/{new_filename}?v={int(datetime.now(UTC).timestamp())}"
             user_ref = self.db.collection(self.Customer_Account).document(uid)
             
             if user_ref.get().exists:
-                user_ref.update({"profile_pic": profile_pic_url})
+                user_ref.update({"profile_pic": profile_pic_url, "profile_pic_removed": False})
                 session['profile_pic'] = profile_pic_url
             else:
                 return jsonify({"success": False, "message": "User not found"}), 404
@@ -9756,6 +9760,27 @@ setTimeout(go,3000);})();
             return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
         
     
+
+    def remove_profile_pic(self):
+        try:
+            uid = session.get('uid', '')
+            if not uid:
+                return jsonify({"success": False, "message": "Not authenticated"}), 401
+            user_ref = self.db.collection(self.Customer_Account).document(uid)
+            if not user_ref.get().exists:
+                return jsonify({"success": False, "message": "User not found"}), 404
+            # The flag stops the next Google login from putting the photo back.
+            user_ref.update({"profile_pic": "", "profile_pic_removed": True})
+            session['profile_pic'] = ''
+            save_folder = os.path.join("static", "profile_pics")
+            if os.path.isdir(save_folder):
+                for old_file in os.listdir(save_folder):
+                    if old_file.startswith(uid + "."):
+                        os.remove(os.path.join(save_folder, old_file))
+            return jsonify({"success": True})
+        except Exception as e:
+            print(f"Remove profile pic error: {e}")
+            return jsonify({"success": False, "message": "Something went wrong. Please try again."}), 500
 
     def service_detail(self, service_id):
         name = session.get('name', 'Guest')
@@ -14395,6 +14420,7 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/update-profile", methods=["POST"])(self.update_profile)
         self.app.route("/update-profile-details", methods=["POST"])(self.update_profile_details)
         self.app.route("/upload_profile_pic", methods=["POST"])(self.upload_profile_pic)
+        self.app.route("/remove_profile_pic", methods=["POST"])(self.remove_profile_pic)
         self.app.route("/payment-cancel", endpoint="paymongo_off_cancel")(self.online_payment_disabled)
         self.app.route("/webhook/paymongo", methods=["POST"], endpoint="paymongo_off_webhook")(self.paymongo_webhook_disabled)
         self.app.route("/create_gcash_payment", methods=["POST"], endpoint="paymongo_off_create")(self.online_payment_disabled)

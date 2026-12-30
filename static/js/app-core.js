@@ -24,13 +24,13 @@ function showSection(sectionId) {
             if (target) target.classList.add('active-section');
 
             const titles = {
-                'settings': 'Clinic Management',
-                'dashboard': 'Dashboard Overview',
+                'settings': 'Clinic Settings',
+                'dashboard': 'Dashboard',
                 'clinicoverview': 'Clinic Overview',
                 'financialreports': 'Financial Reports',
                 'doctorscalendar': 'Doctors Calendar',
                 'appointments': 'Appointment Requests',
-                'WeeklyClients': 'My Weekly Patients',
+                'WeeklyClients': 'Accepted Patients',
                 'records': 'Patient Database',
                 'patientdashboard': 'Patient Dashboard',
                 'mypatients': 'My Patients',
@@ -89,7 +89,7 @@ function showSection(sectionId) {
                 clinicOverviewOpened();
             }
 
-            // Dashboard Overview: a save elsewhere flagged its numbers as old.
+            // Dashboard: a save elsewhere flagged its numbers as old.
             // Refresh them now that the tab is actually being looked at, instead
             // of fetching in the background while the lists are loading.
             if (sectionId === 'dashboard' && window._overviewStale && typeof adminRefreshOverview === 'function') {

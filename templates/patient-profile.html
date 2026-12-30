@@ -207,12 +207,20 @@
 
             <div class="profile-left">
                 <label for="profilePicInput" class="avatar-wrap avatar-clickable" title="Update avatar" aria-label="Update avatar">
-                    <img src="{% if user.get('profile_pic') %}{{ user.get('profile_pic') }}{% else %}https://ui-avatars.com/api/?name={{ name }}&background=eeb455&color=fff&size=200{% endif %}" class="main-avatar" id="profileAvatar" alt="User" referrerpolicy="no-referrer">
+                    <img src="{% if user.get('profile_pic') %}{{ user.get('profile_pic') }}{% else %}https://ui-avatars.com/api/?name={{ name }}&background=eeb455&color=fff&size=200{% endif %}" class="main-avatar" id="profileAvatar" alt="User" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name={{ name|urlencode }}&background=eeb455&color=fff&size=200'" referrerpolicy="no-referrer">
                     <span class="avatar-edit-btn" aria-hidden="true">
                         <span class="material-symbols-rounded">photo_camera</span>
                     </span>
                 </label>
-                <input type="file" id="profilePicInput" accept="image/png, image/jpeg, image/gif" style="display: none;">
+                <input type="file" id="profilePicInput" accept="image/*" style="display: none;">
+                <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px;">
+                    <button type="button" onclick="document.getElementById('profilePicInput').click()"
+                        style="min-height:40px;padding:8px 16px;border-radius:999px;border:0;background:#0d47a1;color:#fff;font:700 13px 'Kumbh Sans',sans-serif;cursor:pointer;">Upload photo</button>
+                    {% if user.get('profile_pic') %}
+                    <button type="button" id="removePhotoBtn"
+                        style="min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid #e53935;background:#fff;color:#c62828;font:700 13px 'Kumbh Sans',sans-serif;cursor:pointer;">Remove photo</button>
+                    {% endif %}
+                </div>
             </div>
 
                 <div class="profile-right">
@@ -3605,37 +3613,6 @@ async function payGCash(amount, procedure) {
             }
         })();
 
-        document.getElementById('profilePicInput').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-
-            const formData = new FormData();
-            formData.append('profile_pic', file);
-
-            fetch('/upload_profile_pic', {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token() }}'
-                },
-                body: formData
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    const newSrc = data.profile_pic_url + '?t=' + new Date().getTime();
-                    document.getElementById('profileAvatar').src = newSrc;
-                    document.getElementById('navProfilePic').src = newSrc;
-                    showToast('Profile picture updated successfully!');
-                } else {
-                    showToast(data.message || 'Failed to upload profile picture');
-                }
-            })
-            .catch(err => {
-                console.error(err);
-                showToast('Failed to upload profile picture');
-            });
-        });
-
         document.addEventListener('click', function () {
             document.querySelectorAll('.pt-det-menu').forEach(function (m) { m.hidden = true; });
             document.querySelectorAll('.pt-det-trigger').forEach(function (t) {
@@ -4938,5 +4915,6 @@ window.addEventListener('DOMContentLoaded', function () {
     copy();
 });
 </script>
+<script src="{{ url_for('static', filename='js/profile-photo.js') }}?v=1" data-csrf="{{ csrf_token() }}"></script>
 </body>
     </html>

@@ -1,4 +1,4 @@
-        /* ==========================================================
+/* ==========================================================
         DOCTORS CALENDAR - flatpickr theme
         VERIFIED (headless browser): in inline mode flatpickr inserts
         .flatpickr-calendar as a SIBLING of the target element, and the
@@ -15,14 +15,14 @@
             border-radius: 16px !important;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04),
                 0 10px 24px -8px rgba(15, 23, 42, 0.10) !important;
-            font-family: 'Kumbh Sans', sans-serif !important;
+            font-family: 'Source Sans 3', sans-serif !important;
             overflow: hidden !important;
         }
 
         /* ---- Month / year header ---- */
         :is(.doctor-cal-panel, .rs-cal) .flatpickr-months,
         :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-months {
-            background: linear-gradient(135deg, #0d47a1 0%, #1e63cd 100%) !important;
+            background: linear-gradient(#0a2a5e, #0a2a5e) !important;
             padding: 14px 10px 10px !important;
         }
 
@@ -67,7 +67,7 @@
             border: none;
             border-radius: 8px;
             color: #ffffff;
-            font-family: 'Kumbh Sans', sans-serif;
+            font-family: 'Source Sans 3', sans-serif;
             font-size: 15px;
             font-weight: 700;
             letter-spacing: 0.2px;
@@ -129,7 +129,7 @@
             border-radius: 8px;
             padding: 8px 12px;
             cursor: pointer;
-            font-family: 'Kumbh Sans', sans-serif;
+            font-family: 'Source Sans 3', sans-serif;
             font-size: 14px;
             font-weight: 600;
             color: #0d47a1;
@@ -295,7 +295,7 @@
         :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-day.startRange,
         :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-day.endRange,
         :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-day.selected:hover {
-            background: linear-gradient(135deg, #0d47a1 0%, #1e63cd 100%) !important;
+            background: linear-gradient(#0a2a5e, #0a2a5e) !important;
             border-color: transparent !important;
             color: #ffffff !important;
             font-weight: 700 !important;
@@ -352,7 +352,7 @@
 
         body.dark-mode :is(.doctor-cal-panel, .rs-cal) .flatpickr-months,
         body.dark-mode :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-months {
-            background: linear-gradient(135deg, #0b1a3a 0%, #14346b 100%) !important;
+            background: linear-gradient(#0a2a5e, #0a2a5e) !important;
         }
 
         body.dark-mode :is(.doctor-cal-panel, .rs-cal) .flatpickr-weekdays,
@@ -418,7 +418,7 @@
         body.dark-mode :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-day.startRange,
         body.dark-mode :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-day.endRange,
         body.dark-mode :is(.doctor-cal-panel, .rs-cal) .flatpickr-calendar .flatpickr-day.selected:hover {
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+            background: linear-gradient(#0a2a5e, #0a2a5e) !important;
             border-color: transparent !important;
             color: #ffffff !important;
         }

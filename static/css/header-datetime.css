@@ -148,3 +148,15 @@ body.dark-mode #datetime-display .dt-chip__icon svg {
         border-radius: 8px;
     }
 }
+
+/* Date and time always the same size */
+#datetime-display.dt-chips #dt-date,
+#datetime-display.dt-chips #dt-time {
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+}
+@media (max-width: 600px) {
+    #datetime-display.dt-chips #dt-date,
+    #datetime-display.dt-chips #dt-time { font-size: 14px !important; }
+}

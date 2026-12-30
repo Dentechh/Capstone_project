@@ -12,7 +12,7 @@
     border-radius: 8px;
     background: #e53935;
     color: #fff;
-    font: 700 10px/16px 'Kumbh Sans', sans-serif;
+    font: 700 10px/16px 'Source Sans 3', sans-serif;
     text-align: center;
     pointer-events: none;
     display: none;
@@ -38,7 +38,7 @@
     border: 1px solid #e2e8f0;
     border-radius: 16px;
     box-shadow: 0 16px 40px rgba(13, 71, 161, 0.20);
-    font-family: 'Kumbh Sans', sans-serif;
+    font-family: 'Source Sans 3', sans-serif;
     visibility: hidden;
     opacity: 0;
     transform: translateY(-6px);
@@ -188,7 +188,7 @@
     flex: 1;
 }
 .notif-toggle {
-    font: 600 11px/1 'Kumbh Sans', sans-serif;
+    font: 600 11px/1 'Source Sans 3', sans-serif;
     padding: 5px 10px;
     border-radius: 8px;
     border: 1px solid #cbd5e1;

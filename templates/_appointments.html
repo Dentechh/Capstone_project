@@ -84,6 +84,12 @@
 #section-appointments #appointmentsTable tbody{counter-reset:appt;}
 #section-appointments #appointmentsTable tbody tr{counter-increment:appt;}
 #section-appointments #appointmentsTable tbody td:first-child::before{content:counter(appt) ". " !important;color:#64748b;}
+/* "#" column like My Patients (drawn in CSS so the table's cells stay unchanged) */
+@media (min-width:769px){
+#section-appointments #appointmentsTable thead tr th:first-child,#section-appointments #appointmentsTable tbody tr td:first-child{position:relative;padding-left:60px !important;}
+#section-appointments #appointmentsTable thead tr th:first-child::before{content:"#" !important;position:absolute;left:18px;top:50%;transform:translateY(-50%);}
+#section-appointments #appointmentsTable tbody tr td:first-child::before{content:counter(appt) "." !important;position:absolute;left:18px;top:50%;transform:translateY(-50%);color:#64748b;font-weight:400;font-variant-numeric:tabular-nums;}
+}
 </style>
         <div id="section-appointments" class="content-section">
             <section class="content-panel">

@@ -33,7 +33,7 @@
     position: relative; width: 100%; max-width: 760px; max-height: 90vh; overflow-y: auto;
     background: #ffffff; color: #1f2937; border-radius: 20px;
     padding: 32px 28px 28px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-    font-family: 'Kumbh Sans', sans-serif;
+    font-family: 'Source Sans 3', sans-serif;
     border: 1px solid rgba(13, 71, 161, 0.12);
 }
 .dentech-modal__close {
@@ -115,14 +115,14 @@
     border-color: var(--navy);
 }
 .dentech-member__avatar {
-    background: linear-gradient(135deg, #0d47a1, #1565c0);
+    background: linear-gradient(#0a2a5e, #0a2a5e);
     box-shadow: 0 4px 12px rgba(13, 71, 161, 0.25);
     border: 3px solid rgba(255, 255, 255, 0.6);
     color: #ffffff;
 }
 .dentech-member h4 { color: var(--navy); }
 .dentech-stack li {
-    background: linear-gradient(135deg, #eef3fb, #e3ecfa);
+    background: #eef3fb;
     border: 1px solid rgba(13, 71, 161, 0.12);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -137,5 +137,5 @@ body.dark-mode .dentech-modal__close:hover { background: #64b5f6; color: #0b1220
 body.dark-mode .dentech-member { background: #232e44; border-color: #2f3d5a; }
 body.dark-mode .dentech-member:hover { border-color: #64b5f6; }
 body.dark-mode .dentech-member h4 { color: #64b5f6; }
-body.dark-mode .dentech-member__avatar { background: linear-gradient(135deg, #1565c0, #0d47a1); border-color: rgba(255,255,255,0.15); }
+body.dark-mode .dentech-member__avatar { background: linear-gradient(#0a2a5e, #0a2a5e); border-color: rgba(255,255,255,0.15); }
 body.dark-mode .dentech-stack li { background: #2a3650; color: #cfe0ff; border-color: #3a4a6a; }

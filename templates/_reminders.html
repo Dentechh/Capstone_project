@@ -95,6 +95,23 @@ body.dark-mode #section-reminders .rem-link:hover{background:rgba(138,180,255,.1
 #section-reminders #remTable tbody{counter-reset:rem;}
 #section-reminders #remTable tbody tr{counter-increment:rem;}
 #section-reminders #remTable .rem-name::before{content:counter(rem) ". ";color:#64748b;}
+/* "#" column like My Patients (drawn in CSS so the table's cells stay unchanged) */
+@media (min-width:769px){
+#section-reminders #remTable thead tr th:first-child,#section-reminders #remTable tbody tr td:first-child{position:relative;padding-left:60px !important;}
+#section-reminders #remTable thead tr th:first-child::before{content:"#" !important;position:absolute;left:18px;top:50%;transform:translateY(-50%);}
+#section-reminders #remTable tbody tr td:first-child::before{content:counter(rem) "." !important;position:absolute;left:18px;top:50%;transform:translateY(-50%);color:#64748b;font-weight:400;font-variant-numeric:tabular-nums;}
+#section-reminders #remTable tbody .rem-name::before{content:none !important;}
+}
+/* Less room for the first columns, more for the crowded ones on the right */
+@media (min-width:1200px){
+#section-reminders #remTable thead tr th:nth-child(1){width:17% !important;}
+#section-reminders #remTable thead tr th:nth-child(2){width:17% !important;}
+#section-reminders #remTable thead tr th:nth-child(3){width:10% !important;}
+#section-reminders #remTable thead tr th:nth-child(4){width:19% !important;}
+#section-reminders #remTable thead tr th:nth-child(5){width:22% !important;}
+#section-reminders #remTable thead tr th:nth-child(6){width:15% !important;}
+#section-reminders #remTable thead tr th:nth-child(n+5), #section-reminders #remTable tbody tr td:nth-child(n+5){padding-left:28px !important;}
+}
 </style>
 <div id="section-reminders" class="content-section">
     <section class="content-panel">
