@@ -21,7 +21,7 @@ FIELDS = {"patient": 120, "patient_id": 80, "age": 3, "address": 160, "dentist":
           "treatment": 600, "rest_days": 3, "remarks": 600}
 
 
-def register_certificates(app, db, is_admin, write_log):
+def register_certificates(app, db, is_admin, write_log, patient_info):
     cache = SimpleCache()
     lock = threading.Lock()
 
@@ -94,6 +94,9 @@ def register_certificates(app, db, is_admin, write_log):
             ]
         except (ValueError, TypeError, AttributeError):
             return jsonify({"success": False, "message": "Check the date and medicines."}), 400
+        if kind == "prescription" and any(
+                not m["name"] and (m["quantity"] or m["instructions"]) for m in medicines):
+            return jsonify({"success": False, "message": "A medicine is missing its name."}), 400
         medicines = [m for m in medicines if m["name"]]
         if kind not in TYPES or not record["patient"] or not record["dentist"]:
             return jsonify({"success": False, "message": "Patient and dentist are required."}), 400
@@ -122,6 +125,18 @@ def register_certificates(app, db, is_admin, write_log):
         log("Deleted " + TYPES.get(data.get("type"), "document").lower(), data.get("patient", ""))
         return jsonify({"success": True})
 
+    def patient():
+        if not is_admin():
+            return denied()
+        patient_id = request.args.get("id", "").strip()
+        if not patient_id or "/" in patient_id:
+            return jsonify({"success": False, "message": "Missing patient."}), 400
+        info = patient_info(patient_id)
+        if not info:
+            return jsonify({"success": False, "message": "Patient not found."}), 404
+        return jsonify({"success": True, "patient": info})
+
+    app.add_url_rule("/admin/certificates/patient", "certificates_patient", patient)
     app.add_url_rule("/admin/certificates", "certificates_list", list_docs)
     app.add_url_rule("/admin/certificates/save", "certificates_save", save_doc, methods=["POST"])
     app.add_url_rule("/admin/certificates/delete", "certificates_delete", delete_doc, methods=["POST"])

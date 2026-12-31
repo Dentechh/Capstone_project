@@ -3,12 +3,13 @@
     #section-certificates .doc-tabs button { height:40px; margin:0; padding:0 18px; border-radius:999px; border:1px solid #cbd5e1; background:#fff; color:#334155; font:700 13px inherit; cursor:pointer; }
     #section-certificates .doc-tabs button.on { background:#0b2a5e; border-color:#0b2a5e; color:#fff; }
     #section-certificates form { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); padding-bottom:20px; margin-bottom:20px; border-bottom:1px solid #cbd5e1; }
+    #section-certificates .doc-search > label { margin-bottom:6px; }
     #section-certificates label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:700; color:#334155; }
     #section-certificates input, #section-certificates select, #section-certificates textarea { width:100%; min-width:0; box-sizing:border-box; min-height:44px; padding:10px 12px; border-radius:10px; border:1px solid #cbd5e1; background:#fff; color:#1f2937; font:inherit; font-weight:400; }
     #section-certificates textarea { resize:vertical; min-height:76px; }
     #section-certificates .wide { grid-column:1/-1; }
     #section-certificates [hidden] { display:none !important; }
-    #section-certificates .doc-med { display:grid; gap:8px; grid-template-columns:2fr 1fr 3fr auto; margin-bottom:8px; }
+    #section-certificates .doc-med { display:grid; gap:8px; grid-template-columns:2fr 1.2fr 1fr 3fr auto; margin-bottom:8px; }
     #section-certificates .doc-med button, #section-certificates .doc-small { height:44px; margin:0; padding:0 14px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#334155; font:700 12px inherit; cursor:pointer; }
     #section-certificates .doc-danger { color:#b91c1c !important; border-color:#fca5a5 !important; }
     #section-certificates .doc-scroll { overflow-x:auto; margin-top:14px; border:1px solid #cbd5e1; border-radius:12px; background:#fff; }
@@ -16,19 +17,57 @@
     #section-certificates th { background:#0b2a5e; color:#fff; font-size:13px; }
     #section-certificates th, #section-certificates td { padding:12px 16px; text-align:left; }
     #section-certificates td { border-top:1px solid #e2e8f0; overflow-wrap:anywhere; }
-    #section-certificates td:last-child { white-space:nowrap; text-align:right; }
-    @media (max-width:700px) {
+        @media (max-width:700px) {
         #section-certificates .doc-med { grid-template-columns:1fr; padding-bottom:10px; border-bottom:1px dashed #cbd5e1; }
         #section-certificates thead { display:none; }
         #section-certificates tr, #section-certificates td { display:block; }
         #section-certificates tr { border-top:1px solid #cbd5e1; padding:8px 0; }
         #section-certificates td { border:0; padding:5px 14px; }
-        #section-certificates td:last-child { text-align:left; }
     }
     body.dark-mode #section-certificates label { color:#cbd5e1; }
     body.dark-mode #section-certificates input, body.dark-mode #section-certificates select, body.dark-mode #section-certificates textarea, body.dark-mode #section-certificates .doc-scroll, body.dark-mode #section-certificates .doc-tabs button:not(.on), body.dark-mode #section-certificates .doc-small, body.dark-mode #section-certificates .doc-med button { background:#1e293b; border-color:#334155; color:#e2e8f0; }
     body.dark-mode #section-certificates table { color:#e2e8f0; }
     body.dark-mode #section-certificates td { border-color:#334155; }
+    #section-certificates th:last-child, #section-certificates td:last-child { text-align:center; white-space:nowrap; width:1%; }
+    #section-certificates .doc-actions { display:flex; gap:8px; justify-content:center; flex-wrap:nowrap; }
+    #section-certificates td .doc-small { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:36px; padding:0 14px; border-radius:999px; border:1px solid transparent; transition:filter .15s, transform .15s; }
+    #section-certificates td .doc-small:hover { filter:brightness(.94); transform:translateY(-1px); }
+    #section-certificates td .doc-small:focus-visible { outline:3px solid #60a5fa; outline-offset:2px; }
+    #section-certificates td .material-symbols-rounded { font-size:18px; }
+    #section-certificates td .doc-small.doc-print { background:#eaf1fb; border-color:#bfd3f2; color:#0b2a5e; }
+    #section-certificates td .doc-small.doc-download { background:#0b2a5e; border-color:#0b2a5e; color:#fff; }
+    #section-certificates td .doc-small.doc-danger { background:#fef2f2; border-color:#fecaca; }
+    body.dark-mode #section-certificates td .doc-small.doc-print { background:#1e3a5f; border-color:#3b5b85; color:#dbeafe; }
+    body.dark-mode #section-certificates td .doc-small.doc-download { background:#2563eb; border-color:#2563eb; color:#fff; }
+    body.dark-mode #section-certificates td .doc-small.doc-danger { background:#3b1d24; border-color:#7f1d1d; color:#fca5a5 !important; }
+    @media (max-width:700px) { #section-certificates td:last-child { width:auto; } #section-certificates .doc-actions { flex-wrap:wrap; } }
+    #section-certificates .doc-search { position:relative; min-width:0; }
+    #section-certificates .doc-search-box { position:relative; }
+    #section-certificates .doc-search-box .material-symbols-rounded { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:20px; color:#64748b; pointer-events:none; }
+    #section-certificates .doc-search-box input { padding-left:40px; }
+    #section-certificates .doc-list { position:absolute; z-index:30; top:calc(100% + 6px); left:0; width:max(100%, min(320px, 80vw)); max-height:300px; overflow-y:auto; box-sizing:border-box; padding:6px; border-radius:14px; border:1px solid #cbd5e1; background:#fff; box-shadow:0 16px 32px rgba(15,23,42,.18); }
+    #section-certificates .doc-option { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; cursor:pointer; }
+    #section-certificates .doc-option:hover, #section-certificates .doc-option.active { background:#eaf1fb; }
+    #section-certificates .doc-avatar { flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:#0b2a5e; color:#fff; font-size:12px; font-weight:700; }
+    #section-certificates .doc-option-text { display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; }
+    #section-certificates .doc-option strong { font-size:14px; color:#0f172a; }
+    #section-certificates .doc-option small, #section-certificates .doc-note { font-size:12px; color:#64748b; }
+    #section-certificates .doc-note { padding:10px; }
+    body.dark-mode #section-certificates .doc-list { background:#1e293b; border-color:#334155; }
+    body.dark-mode #section-certificates .doc-option:hover, body.dark-mode #section-certificates .doc-option.active { background:#334155; }
+    body.dark-mode #section-certificates .doc-option strong { color:#f1f5f9; }
+    body.dark-mode #section-certificates .doc-option small, body.dark-mode #section-certificates .doc-note { color:#94a3b8; }
+    #section-certificates tr.doc-new td { animation:docNew 3s ease-out; }
+    @keyframes docNew { 0%, 50% { background:#fde68a; } 100% { background:transparent; } }
+    body.dark-mode #section-certificates tr.doc-new td { animation-name:docNewDark; }
+    @keyframes docNewDark { 0%, 50% { background:#713f12; } 100% { background:transparent; } }
+    #section-certificates .doc-pick { position:relative; min-width:0; }
+    #section-certificates .doc-pick input { padding-right:36px; }
+    #section-certificates .doc-pick > .material-symbols-rounded { position:absolute; right:8px; top:50%; transform:translateY(-50%); font-size:24px; color:#0b2a5e; cursor:pointer; }
+    #section-certificates .doc-pick .doc-list { width:100%; max-height:240px; }
+    #section-certificates .doc-pick .doc-option { font-size:14px; font-weight:600; }
+    body.dark-mode #section-certificates .doc-pick > .material-symbols-rounded { color:#93c5fd; }
+    body.dark-mode #section-certificates .doc-pick .doc-option { color:#f1f5f9; }
 </style>
 <div id="section-certificates" class="content-section">
     <section class="content-panel">
@@ -37,8 +76,14 @@
             <button type="button" data-type="prescription">Prescription</button>
         </div>
         <form id="docForm" autocomplete="off">
-            <label>Patient name<input name="patient" list="docPatients" maxlength="120" placeholder="Type to search..." required></label>
-            <datalist id="docPatients"></datalist>
+            <div class="doc-search">
+                <label for="docPatient">Patient name</label>
+                <div class="doc-search-box">
+                    <span class="material-symbols-rounded" aria-hidden="true">search</span>
+                    <input id="docPatient" name="patient" maxlength="120" placeholder="Search patient..." spellcheck="false" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="docPatients" required>
+                </div>
+                <div id="docPatients" class="doc-list" role="listbox" aria-label="Saved patients" hidden></div>
+            </div>
             <input type="hidden" name="patient_id">
             <label>Age<input name="age" type="number" min="0" max="130"></label>
             <label>Address<input name="address" maxlength="160"></label>
@@ -58,12 +103,12 @@
                 <button type="button" class="doc-small" id="docAddMed">+ Add medicine</button>
             </div>
 
-            <div class="wide"><button type="submit" class="btn-action accept" id="docSave">Save and print</button></div>
+            <div class="wide"><button type="submit" class="btn-action accept" id="docSave">Save</button></div>
         </form>
         <input id="docSearch" placeholder="Search issued documents by patient..." aria-label="Search issued documents" style="margin:0">
         <div class="doc-scroll">
             <table>
-                <thead><tr><th>Date</th><th>Type</th><th>Patient</th><th>Dentist</th><th></th></tr></thead>
+                <thead><tr><th>Date</th><th>Type</th><th>Patient</th><th>Dentist</th><th>Action</th></tr></thead>
                 <tbody id="docList"></tbody>
             </table>
         </div>

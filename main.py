@@ -11067,6 +11067,27 @@ backup. Groups marked "check" may be separate treatments that just share a price
         except Exception as e:
             print("PERSIST PROFILE EXTRA ERROR:", e)
 
+    def _certificate_patient_info(self, patient_id):
+        """Name, birthday and address of one saved patient, used to fill
+        the certificate / prescription form. None when not found."""
+        snap = self.db.collection(self.Doc_Patients).document(patient_id).get()
+        if not snap.exists:
+            return None
+        data = snap.to_dict() or {}
+        name = " ".join(
+            str(data.get(k) or "").strip()
+            for k in ("first_name", "middle_name", "last_name")
+        )
+        address = (
+            self._patient_details_for(data.get("account_uid") or "")["address"]
+            or self._extract_profile_extra(data).get("address", "")
+        )
+        return {
+            "name": " ".join(name.split()),
+            "birthday": str(data.get("birthday") or ""),
+            "address": address,
+        }
+
     def _patient_details_for(self, account_uid):
         """Address / nationality / religion / occupation for a patient.
         Per field, the newest appointment that filled it in wins; the copy
@@ -14445,7 +14466,8 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/admin/dashboard_stats")(self.admin_dashboard_stats)
         self.app.route("/admin/clinic_overview")(self.admin_clinic_overview)
         register_inventory(self.app, self.db, self._is_admin, self._activity_write)
-        register_certificates(self.app, self.db, self._is_admin, self._activity_write)
+        register_certificates(self.app, self.db, self._is_admin, self._activity_write,
+                              self._certificate_patient_info)
         self.app.route("/admin/overview_counts")(self.admin_overview_counts)
         self.app.route("/admin/my_patients_page")(self.admin_my_patients_page)
         self.app.route("/admin/appointments_page")(self.admin_appointments_page)
