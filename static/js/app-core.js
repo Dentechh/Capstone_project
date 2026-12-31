@@ -24,6 +24,7 @@ function showSection(sectionId) {
             if (target) target.classList.add('active-section');
 
             const titles = {
+                'inventory': 'Inventory',
                 'settings': 'Clinic Settings',
                 'dashboard': 'Dashboard',
                 'clinicoverview': 'Clinic Overview',
@@ -40,6 +41,7 @@ function showSection(sectionId) {
                 'messages': 'Messages',
             };
             const titleIcons = {
+                'inventory': 'inventory_2',
                 'settings': 'settings',
                 'dashboard': 'dashboard',
                 'clinicoverview': 'stethoscope',

@@ -1,0 +1,46 @@
+/* Inventory-style dropdown lists for the whole site. */
+@supports (appearance: base-select) {
+    select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
+    select:not([multiple]):not([size]) { cursor: pointer; align-items: center; justify-content: space-between; }
+    select::picker-icon { color: #0d47a1; margin-left: auto; transition: rotate .2s; }
+    select:open::picker-icon { rotate: 180deg; }
+    select::picker(select) { margin-top: 6px; padding: 6px; min-width: anchor-size(width); border: 1px solid #cbd5e1; border-radius: 14px; background: #fff; box-shadow: 0 14px 30px rgba(15,23,42,.18); }
+    select option { min-height: 0; padding: 10px 12px; border-radius: 8px; color: #1f2937; font-weight: 600; cursor: pointer; }
+    select option::checkmark { order: 1; margin-left: auto; }
+    select option:hover, select option:focus { background: #e8f0fe; color: #0d47a1; }
+    select option:checked { background: #0b2a5e; color: #fff; }
+    select option:disabled { color: #94a3b8; cursor: not-allowed; }
+    body.dark-mode select::picker(select) { background: #1e293b; border-color: #334155; }
+    body.dark-mode select option { color: #e2e8f0; }
+    body.dark-mode select option:hover { background: #334155; color: #fff; }
+    body.dark-mode select option:checked { background: #2563eb; color: #fff; }
+}
+
+/* custom lists (appointment form, Activity Log) */
+.adm-select-menu, .activity-select-menu { padding: 6px !important; border: 1px solid #cbd5e1 !important; border-radius: 14px !important; box-shadow: 0 14px 30px rgba(15,23,42,.18) !important; }
+.adm-select-option, .activity-select__option { border-radius: 8px !important; font-weight: 600 !important; }
+.adm-select-option:not(.is-disabled):hover, .adm-select-option.is-active, .activity-select__option:hover { background: #e8f0fe !important; color: #0d47a1 !important; }
+.adm-select-option.is-selected:not(.is-disabled) { background: #0b2a5e !important; color: #fff !important; }
+body.dark-mode .adm-select-menu, body.dark-mode .activity-select-menu { border-color: #334155 !important; }
+body.dark-mode .adm-select-option.is-selected:not(.is-disabled) { background: #2563eb !important; }
+
+/* appointment form lists: same look as Inventory.
+   :not(#_) raises priority above the form's own stylesheet */
+html body .adm-select-menu:not(#_):not(#__) { padding: 6px !important; background: #fff !important; border: 1px solid #cbd5e1 !important; border-radius: 14px !important; box-shadow: 0 14px 30px rgba(15,23,42,.18) !important; }
+html body .adm-select-menu:not(#_):not(#__) .adm-select-option { margin: 2px 0 !important; padding: 10px 12px !important; border-radius: 8px !important; font-weight: 600 !important; color: #1f2937 !important; background: transparent !important; }
+html body .adm-select-menu:not(#_):not(#__) .adm-select-option:not(.is-disabled):hover,
+html body .adm-select-menu:not(#_):not(#__) .adm-select-option.is-active:not(.is-disabled) { background: #e8f0fe !important; color: #0d47a1 !important; }
+html body .adm-select-menu:not(#_):not(#__) .adm-select-option.is-disabled { color: #94a3b8 !important; }
+html body .adm-select-menu:not(#_):not(#__) .adm-select-option.is-selected { background: #0b2a5e !important; color: #fff !important; }
+html body .adm-select-menu:not(#_):not(#__) .adm-select-option.is-selected svg { color: #fff !important; stroke: #fff !important; }
+html body.dark-mode .adm-select-menu:not(#_):not(#__) { background: #1e293b !important; border-color: #334155 !important; }
+html body.dark-mode .adm-select-menu:not(#_):not(#__) .adm-select-option:not(.is-selected) { color: #e2e8f0 !important; }
+html body.dark-mode .adm-select-menu:not(#_):not(#__) .adm-select-option:not(.is-disabled):not(.is-selected):hover { background: #334155 !important; }
+
+/* Dentist list: same look as Inventory */
+html body #dentistMenu:not(#_) { padding: 6px !important; background: #fff !important; border: 1px solid #cbd5e1 !important; border-radius: 14px !important; box-shadow: 0 14px 30px rgba(15,23,42,.18) !important; }
+html body #dentistMenu [role="option"] { margin: 2px 0 !important; padding: 10px 12px !important; border-radius: 8px !important; font-weight: 600 !important; color: #1f2937 !important; cursor: pointer; }
+html body #dentistMenu [role="option"]:hover { background: #e8f0fe !important; color: #0d47a1 !important; }
+html body #dentistMenu [role="option"][aria-selected="true"] { background: #0b2a5e !important; color: #fff !important; }
+html body.dark-mode #dentistMenu:not(#_) { background: #1e293b !important; border-color: #334155 !important; }
+html body.dark-mode #dentistMenu [role="option"]:not([aria-selected="true"]) { color: #e2e8f0 !important; }

@@ -22,6 +22,8 @@ from clinic_info import ClinicInfoMixin
 from about_info import AboutInfoMixin
 from location_info import LocationInfoMixin
 from change_login import ChangeLoginMixin
+from inventory import register_inventory
+from certificates import register_certificates
 
 import bleach
 from functools import wraps
@@ -592,7 +594,8 @@ class DentalClinicApp(BaseFlaskApp, MessagingMixin, BackupMixin, PatientDocxMixi
             # Only reads data, so the snapshots stay valid.
             "/cron/backup",
         }
-        quiet_prefixes = ("/messages/", "/admin/messages/")
+        quiet_prefixes = ("/messages/", "/admin/messages/", "/admin/inventory/",
+                          "/admin/certificates/")
 
         @self.app.after_request
         def clear_snapshots_after_writes(response):
@@ -14441,6 +14444,8 @@ backup. Groups marked "check" may be separate treatments that just share a price
         self.app.route("/admin_dashboard")(self.adminDashboard)
         self.app.route("/admin/dashboard_stats")(self.admin_dashboard_stats)
         self.app.route("/admin/clinic_overview")(self.admin_clinic_overview)
+        register_inventory(self.app, self.db, self._is_admin, self._activity_write)
+        register_certificates(self.app, self.db, self._is_admin, self._activity_write)
         self.app.route("/admin/overview_counts")(self.admin_overview_counts)
         self.app.route("/admin/my_patients_page")(self.admin_my_patients_page)
         self.app.route("/admin/appointments_page")(self.admin_appointments_page)

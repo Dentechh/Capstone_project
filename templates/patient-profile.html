@@ -52,6 +52,7 @@
     }
     </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}?v=7">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dropdowns.css') }}?v=3">
 </head>
     <body>
 
@@ -778,17 +779,9 @@
                             <div class="form-group">
                                 <label for="admDentistName">Dentist Name <span class="adm-req"
                                         aria-hidden="true">*</span></label>
-                                <div class="dentist-field">
-                                    <input type="text" id="admDentistName" name="dentist_name" class="dentist-input"
-                                        placeholder="Select or type a dentist" autocomplete="off" autocapitalize="off"
-                                        spellcheck="false" role="combobox" aria-autocomplete="list"
-                                        aria-expanded="false" aria-controls="dentistMenu" aria-required="true"
-                                        aria-label="Dentist name">
-                                    <button type="button" class="dentist-field__toggle" tabindex="-1" aria-hidden="true"
-                                        title="Show dentists">
-                                        <span class="material-symbols-rounded" aria-hidden="true">arrow_drop_down</span>
-                                    </button>
-                                </div>
+                                <select id="admDentistName" name="dentist_name" class="dentist-select" required aria-label="Dentist name">
+                                <option value="Dr. Julix Dionne Capizonda" selected>Dr. Julix Dionne Capizonda</option>
+                            </select>
                             </div>
 
                             <!-- Medical History -->
@@ -4916,5 +4909,6 @@ window.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 <script src="{{ url_for('static', filename='js/profile-photo.js') }}?v=1" data-csrf="{{ csrf_token() }}"></script>
+<script src="{{ url_for('static', filename='js/appt-calendar.js') }}?v=5" defer></script>
 </body>
     </html>

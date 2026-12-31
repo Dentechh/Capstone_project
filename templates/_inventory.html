@@ -1,0 +1,159 @@
+<style>
+    #section-inventory .inv-form { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); align-items:end; padding-bottom:20px; margin-bottom:20px; border-bottom:1px solid #cbd5e1; }
+    #section-inventory label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:700; color:#334155; }
+    #section-inventory input, #section-inventory select { height:44px; width:100%; min-width:0; box-sizing:border-box; padding:0 12px; border-radius:10px; border:1px solid #cbd5e1; background:#fff; color:#1f2937; font:inherit; font-weight:400; }
+    #section-inventory .inv-actions, #section-inventory .inv-row-actions { display:flex; gap:8px; }
+    #section-inventory button { height:44px; margin:0; }
+    #section-inventory button[hidden] { display:none !important; }
+    #section-inventory .inv-actions button { flex:1; }
+    #section-inventory .inv-scroll { overflow-x:auto; margin-top:14px; border:1px solid #cbd5e1; border-radius:12px; background:#fff; }
+    #section-inventory table { width:100%; border-collapse:collapse; color:#1f2937; }
+    #section-inventory th { background:#0b2a5e; color:#fff; font-size:13px; }
+    #section-inventory th, #section-inventory td { padding:12px 16px; text-align:left; }
+    #section-inventory td { border-top:1px solid #e2e8f0; overflow-wrap:anywhere; }
+    #section-inventory .inv-num { font-size:18px; font-weight:700; }
+    #section-inventory .inv-badge { display:inline-block; padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; background:#dcfce7; color:#166534; }
+    #section-inventory .inv-badge.low { background:#fee2e2; color:#b91c1c; }
+    #section-inventory .inv-no { width:48px; color:#64748b; }
+    #section-inventory th.inv-no { color:#fff; }
+    #section-inventory .inv-row-actions { flex-wrap:wrap; }
+    #section-inventory .inv-badge.warn { background:#fef3c7; color:#92400e; }
+    #invDialog { width:min(92vw,440px); max-height:85vh; border:0; border-radius:16px; padding:20px; }
+    #invDialog form { display:flex; flex-direction:column; gap:12px; }
+    #invDialog input { height:42px; padding:0 12px; border:1px solid #cbd5e1; border-radius:10px; font:inherit; }
+    #invHistory { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto; font-size:14px; }
+    #invHistory:empty { display:none; }
+    #invDialogTitle { margin:0; padding-bottom:12px; border-bottom:3px solid #c9a227; color:#0b2a5e; font-size:19px; overflow-wrap:anywhere; }
+    #invHistory .inv-h { display:flex; align-items:flex-start; gap:12px; padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; }
+    #invHistory .inv-h-amount { flex:none; min-width:52px; box-sizing:border-box; padding:6px 8px; border-radius:999px; text-align:center; font-weight:700; }
+    #invHistory .inv-h.in .inv-h-amount { background:#dcfce7; color:#166534; }
+    #invHistory .inv-h.out .inv-h-amount { background:#fee2e2; color:#b91c1c; }
+    #invHistory .inv-h-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; overflow-wrap:anywhere; }
+    #invHistory small { color:#64748b; font-size:12px; }
+    #invHistory .inv-h-note { margin-top:3px; }
+    #invHistory .inv-h-left { flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+    #invHistory .inv-h-empty { padding:20px; text-align:center; color:#64748b; border:1px dashed #cbd5e1; border-radius:12px; }
+    body.dark-mode #invDialogTitle { color:#e2e8f0; }
+    body.dark-mode #invHistory .inv-h { background:#0f172a; border-color:#334155; }
+    body.dark-mode #invHistory small { color:#94a3b8; }
+    /* centered popup */
+    #invDialog { position:fixed; inset:0; margin:auto; height:fit-content; box-shadow:0 24px 60px rgba(15,23,42,.35); }
+    #invDialog::backdrop { background:rgba(15,23,42,.55); }
+    /* actions: one line, against the right edge */
+    #section-inventory th:last-child { text-align:center; }
+    #section-inventory td:last-child { width:1%; }
+    #section-inventory .inv-row-actions { display:flex; flex-wrap:nowrap; justify-content:flex-end; gap:6px; }
+    #section-inventory .inv-row-actions button { flex:none; width:auto; min-width:0; height:34px; padding:0 14px; border-radius:8px; border:1px solid #cbd5e1 !important; background:#fff !important; color:#334155 !important; font-size:12px; white-space:nowrap; box-shadow:none; }
+    #section-inventory .inv-row-actions button:nth-child(1) { background:#15803d !important; border-color:#15803d !important; color:#fff !important; }
+    #section-inventory .inv-row-actions button:nth-child(2) { background:#0d47a1 !important; border-color:#0d47a1 !important; color:#fff !important; }
+    #section-inventory .inv-row-actions button:nth-child(5) { border-color:#fca5a5 !important; color:#b91c1c !important; }
+    #section-inventory .inv-row-actions button:hover { filter:brightness(.93); }
+    @media (max-width:700px) { #section-inventory td:last-child { width:auto; } #section-inventory .inv-row-actions { flex-wrap:wrap; justify-content:flex-start; } }
+    body.dark-mode #invDialog { background:#1e293b; color:#e2e8f0; }
+    @media (max-width:700px) {
+        #section-inventory thead { display:none; }
+        #section-inventory tr, #section-inventory td { display:block; }
+        #section-inventory tr { border-top:1px solid #cbd5e1; padding:8px 0; }
+        #section-inventory td { border:0; padding:5px 14px; }
+        #section-inventory td[data-label]::before { content:attr(data-label) ": "; font-weight:700; }
+    }
+    body.dark-mode #section-inventory label { color:#cbd5e1; }
+    body.dark-mode #section-inventory input, body.dark-mode #section-inventory select, body.dark-mode #section-inventory .inv-scroll { background:#1e293b; border-color:#334155; color:#e2e8f0; }
+    body.dark-mode #section-inventory table { color:#e2e8f0; }
+    body.dark-mode #section-inventory td { border-color:#334155; }
+    /* styled dropdown lists; browsers without support keep their normal list */
+    @supports (appearance: base-select) {
+        #section-inventory select, #section-inventory select::picker(select) { appearance:base-select; }
+        #section-inventory select { display:flex; align-items:center; justify-content:space-between; cursor:pointer; }
+        #section-inventory select:open { border-color:#0d47a1; box-shadow:0 0 0 3px rgba(13,71,161,.18); }
+        #section-inventory select::picker-icon { color:#0d47a1; transition:rotate .2s; }
+        #section-inventory select:open::picker-icon { rotate:180deg; }
+        #section-inventory select::picker(select) { margin-top:6px; padding:6px; min-width:anchor-size(width); border:1px solid #cbd5e1; border-radius:14px; background:#fff; box-shadow:0 14px 30px rgba(15,23,42,.18); }
+        #section-inventory option { min-height:0; padding:10px 12px; border-radius:8px; color:#1f2937; font-weight:600; cursor:pointer; }
+        #section-inventory option::checkmark { order:1; margin-left:auto; }
+        #section-inventory option:hover, #section-inventory option:focus { background:#e8f0fe; color:#0d47a1; }
+        #section-inventory option:checked { background:#0b2a5e; color:#fff; }
+        body.dark-mode #section-inventory select::picker(select) { background:#1e293b; border-color:#334155; }
+        body.dark-mode #section-inventory option { color:#e2e8f0; }
+        body.dark-mode #section-inventory option:hover, body.dark-mode #section-inventory option:focus { background:#334155; color:#fff; }
+        body.dark-mode #section-inventory option:checked { background:#2563eb; color:#fff; }
+    }
+    .flatpickr-calendar.inv-cal { border-radius:16px !important; overflow:hidden; border:1px solid #cbd5e1 !important; background:#fff !important; box-shadow:0 18px 40px rgba(15,23,42,.22) !important; }
+    .inv-cal::before, .inv-cal::after { display:none !important; }
+    .inv-cal .flatpickr-months, .inv-cal .flatpickr-weekdays, .inv-cal span.flatpickr-weekday { background:#0b2a5e !important; color:#fff !important; fill:#fff !important; }
+    .inv-cal span.flatpickr-weekday { color:#e8c45a !important; font-weight:700; }
+    .inv-cal .flatpickr-current-month, .inv-cal .flatpickr-current-month * { color:#fff !important; font-weight:700; }
+    .inv-cal .flatpickr-monthDropdown-months, .inv-cal .flatpickr-monthDropdown-month { background:#0b2a5e !important; }
+    .inv-cal .flatpickr-prev-month, .inv-cal .flatpickr-next-month { color:#fff !important; fill:#fff !important; }
+    .inv-cal .flatpickr-day { border-radius:10px; color:#1f2937; }
+    .inv-cal .flatpickr-day.prevMonthDay, .inv-cal .flatpickr-day.nextMonthDay { color:#94a3b8; }
+    .inv-cal .flatpickr-day:hover { background:#e8f0fe; border-color:#e8f0fe; }
+    .inv-cal .flatpickr-day.today { border:2px solid #c9a227; }
+    .inv-cal .flatpickr-day.selected { background:#0d47a1 !important; border-color:#0d47a1 !important; color:#fff !important; }
+    .inv-cal .inv-cal-clear { display:block; width:100%; padding:10px; border:0; border-top:1px solid #e2e8f0; background:none; color:#0d47a1; font:700 13px 'Kumbh Sans',sans-serif; cursor:pointer; }
+    body.dark-mode .flatpickr-calendar.inv-cal { background:#1e293b !important; border-color:#334155 !important; }
+    body.dark-mode .inv-cal .flatpickr-day { color:#e2e8f0; }
+    body.dark-mode .inv-cal .flatpickr-day:hover { background:#334155; border-color:#334155; }
+    body.dark-mode .inv-cal .inv-cal-clear { color:#93c5fd; border-color:#334155; }
+</style>
+<div id="section-inventory" class="content-section">
+    <section class="content-panel">
+        <form class="inv-form" id="invForm" autocomplete="off">
+            <input type="hidden" name="id">
+            <label>Item name<input name="name" maxlength="80" required></label>
+            <label>Category
+                <select name="category" required>
+                    <option value="">Select category</option>
+                    <option>Braces</option>
+                    <option>Restorative</option>
+                    <option>Anesthetics</option>
+                    <option>Medicines</option>
+                    <option>Instruments</option>
+                    <option>Disposables</option>
+                    <option>Sterilization</option>
+                    <option>Others</option>
+                </select>
+            </label>
+            <label>Quantity<input name="quantity" type="number" min="0" step="any" required></label>
+            <label>Unit
+                <select name="unit" required>
+                    <option value="">Select unit</option>
+                    <option>pcs</option>
+                    <option>box</option>
+                    <option>pack</option>
+                    <option>bottle</option>
+                    <option>tube</option>
+                    <option>roll</option>
+                    <option>set</option>
+                    <option>vial</option>
+                    <option>cartridge</option>
+                </select>
+            </label>
+            <label>Minimum stock<input name="minimum" type="number" min="0" step="any" required></label>
+            <label>Expiry date (optional)<input name="expiry" type="date"></label>
+            <div class="inv-actions">
+                <button type="submit" class="btn-action accept" id="invSave">Add item</button>
+                <button type="button" class="btn-action filter-btn" id="invCancel" hidden>Cancel</button>
+            </div>
+        </form>
+        <input id="invSearch" placeholder="Search items or categories..." aria-label="Search inventory">
+        <div class="inv-scroll">
+            <table>
+                <thead><tr><th class="inv-no">#</th><th>Item</th><th>Category</th><th>Quantity</th><th>Minimum</th><th>Expiry</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="invList"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+<dialog id="invDialog">
+    <form id="invMove">
+        <h3 id="invDialogTitle"></h3>
+        <div id="invMoveFields" style="display:flex;flex-direction:column;gap:12px">
+            <input name="amount" type="number" min="0.01" step="any" placeholder="Amount" aria-label="Amount">
+            <input name="note" maxlength="120" placeholder="Note (optional)" aria-label="Note">
+            <button type="submit" class="btn-action accept">Save</button>
+        </div>
+        <ul id="invHistory"></ul>
+        <button type="button" class="btn-action filter-btn" id="invClose">Close</button>
+    </form>
+</dialog>

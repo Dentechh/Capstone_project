@@ -70,6 +70,7 @@
         }
     })();
     </script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dropdowns.css') }}?v=3">
 </head>
 
 
@@ -117,6 +118,8 @@
 {% include '_patientdashboard.html' %}
 {% include '_records.html' %}
 {% include '_settings.html' %}
+{% include '_inventory.html' %}
+{% include '_certificates.html' %}
     </main>
 
     <script id="dashboard-data" type="application/json">
@@ -141,7 +144,7 @@
 
 
 
-    <script src="{{ url_for('static', filename='js/app-core.js') }}?v=43"></script>
+    <script src="{{ url_for('static', filename='js/app-core.js') }}?v=47"></script>
 
     <script src="{{ url_for('static', filename='js/app-shell-and-modals.js') }}?v=12"></script>
 
@@ -177,6 +180,8 @@
 
     <script src="{{ url_for('static', filename='js/treatment-plan.js') }}?v=5"></script>
 
+<script src="{{ url_for('static', filename='js/inventory.js') }}?v=6"></script>
+<script src="{{ url_for('static', filename='js/certificates.js') }}?v=2"></script>
 <script src="{{ url_for('static', filename='js/slot-limit.js') }}?v=5" defer></script>
 <script src="{{ url_for('static', filename='js/sidebar-alerts.js') }}?v=2" defer></script>
     <!-- Switch to the profile page or the public homepage -->
@@ -210,6 +215,7 @@ window.addEventListener('load', function () {
     mark();
 })();
 </script>
+<script src="{{ url_for('static', filename='js/appt-calendar.js') }}?v=5" defer></script>
 </body>
 
 </html>

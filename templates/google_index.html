@@ -37,6 +37,8 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/index-s.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/clinic-notices.css') }}?v=3">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dentech-credit.css') }}?v=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dropdowns.css') }}?v=3">
+<style>select::picker-icon { display: none; }</style>
 </head>
 <body>
 
@@ -1854,5 +1856,6 @@ function respondPatientMatch(confirmed) {
 <script src="{{ url_for('static', filename='js/clinic-notices.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/dentech-credit.js') }}?v=1" defer></script>
 <script src="{{ url_for('static', filename='js/slot-limit.js') }}?v=4" defer></script>
+<script src="{{ url_for('static', filename='js/appt-calendar.js') }}?v=5" defer></script>
 </body>
 </html>
